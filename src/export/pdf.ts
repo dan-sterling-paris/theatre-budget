@@ -203,7 +203,7 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
       margin: { left: M, right: M, bottom: 36 },
       theme: 'plain',
       head: [
-        [blank(3), { content: 'PRE-PRODUCTION', colSpan: 4, styles: { halign: 'center' } }, { content: 'WEEKLY RUNNING', colSpan: 4, styles: { halign: 'center' } }, blank(4)],
+        [blank(3), { content: 'PRE-PRODUCTION', colSpan: 4, styles: { halign: 'center' } }, { content: 'WEEKLY RUNNING', colSpan: 4, styles: { halign: 'center' } }, { content: 'WHOLE RUN', colSpan: 4, styles: { halign: 'center' } }],
         ['Account', 'Department', 'Detail', 'Qty', 'Rate', 'X', 'Total', 'Qty', 'Rate', 'X', 'Total / wk', `Over ${totals.runningWeeks} wks`, 'Actual', 'Remaining', 'TTR UK'],
       ],
       body,
@@ -218,13 +218,18 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
       footStyles: { fontStyle: 'bold', textColor: 20, lineWidth: { top: 0.75 }, lineColor: 80 },
       columnStyles: {
         0: { cellWidth: 44 }, 1: { cellWidth: 82, textColor: MUTED }, 2: { cellWidth: 'auto' },
-        3: { cellWidth: 26, halign: 'right' }, 4: { cellWidth: 48, halign: 'right' }, 5: { cellWidth: 24, halign: 'right' }, 6: { cellWidth: 50, halign: 'right' },
-        7: { cellWidth: 26, halign: 'right' }, 8: { cellWidth: 48, halign: 'right' }, 9: { cellWidth: 24, halign: 'right' }, 10: { cellWidth: 50, halign: 'right' },
-        11: { cellWidth: 54, halign: 'right' }, 12: { cellWidth: 46, halign: 'right' }, 13: { cellWidth: 52, halign: 'right' }, 14: { cellWidth: 36, halign: 'right' },
+        3: { cellWidth: 36, halign: 'right', cellPadding: { top: 3.5, bottom: 3.5, left: 13, right: 3 } }, 4: { cellWidth: 48, halign: 'right' }, 5: { cellWidth: 24, halign: 'right' }, 6: { cellWidth: 50, halign: 'right' },
+        7: { cellWidth: 36, halign: 'right', cellPadding: { top: 3.5, bottom: 3.5, left: 13, right: 3 } }, 8: { cellWidth: 48, halign: 'right' }, 9: { cellWidth: 24, halign: 'right' }, 10: { cellWidth: 50, halign: 'right' },
+        11: { cellWidth: 64, halign: 'right', cellPadding: { top: 3.5, bottom: 3.5, left: 13, right: 3 } }, 12: { cellWidth: 46, halign: 'right' }, 13: { cellWidth: 52, halign: 'right' }, 14: { cellWidth: 36, halign: 'right' },
       },
       didParseCell: (h) => {
         if (h.section !== 'body' && h.column.index >= 3 && h.row.index === (h.section === 'head' ? 1 : 0)) h.cell.styles.halign = 'right'
         if (h.section === 'body' && [6, 10].includes(h.column.index)) h.cell.styles.fontStyle = 'bold'
+      },
+      // A hairline before each block: pre-production | weekly running | whole run.
+      didDrawCell: (h) => {
+        if (![3, 7, 11].includes(h.column.index)) return
+        doc.setDrawColor(200).setLineWidth(0.5).line(h.cell.x, h.cell.y, h.cell.x, h.cell.y + h.cell.height)
       },
     })
     y = lastY() + 12

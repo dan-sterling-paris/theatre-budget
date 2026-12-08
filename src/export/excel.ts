@@ -176,6 +176,13 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   budget.getRow(totalRow).font = bold
   budget.getRow(totalRow).border = { top: { style: 'double' } }
   for (let i = 8; i <= totalRow; i++) for (const col of ['K', 'M', 'O', 'Q', 'R', 'S', 'T', 'U']) budget.getCell(`${col}${i}`).numFmt = GBP
+  // A hairline before each block: pre-production | running | whole run.
+  for (let i = 6; i <= totalRow; i++) {
+    for (const col of ['J', 'N', 'R']) {
+      const c = budget.getCell(`${col}${i}`)
+      c.border = { ...c.border, left: { style: 'thin', color: { argb: 'FFBFBFBF' } } }
+    }
+  }
 
   // ---------- Spend ----------
   spend.columns = [{ width: 12 }, { width: 11 }, { width: 38 }, { width: 22 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 13 }, { width: 11 }]

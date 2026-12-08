@@ -139,12 +139,27 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
   )
 }
 
-function Table({ head, rows, foot, right = [], minWidth }: { head: ReactNode[]; rows: ReactNode[][]; foot?: ReactNode[][]; right?: number[]; minWidth?: string }) {
-  const align = (i: number) => (right.includes(i) ? 'text-right' : 'text-left')
+function Table({ head, rows, foot, right = [], minWidth, groups }: {
+  head: ReactNode[]; rows: ReactNode[][]; foot?: ReactNode[][]; right?: number[]; minWidth?: string
+  /** Column groups: a hairline and a gap before each, with a label row above. */
+  groups?: { start: number; span: number; label: string }[]
+}) {
+  const starts = (groups ?? []).map((g) => g.start)
+  const align = (i: number) => cx(right.includes(i) ? 'text-right' : 'text-left', starts.includes(i) && 'border-l border-zinc-200 !pl-5')
   return (
     <div className="overflow-x-auto rounded-xl ring-1 ring-zinc-200">
       <table className="num w-full text-sm" style={{ minWidth }}>
         <thead className="bg-zinc-50 text-xs text-zinc-500">
+          {groups && (
+            <tr className="text-[10px] uppercase tracking-wider text-zinc-400">
+              {head.map((_, i) => {
+                const g = groups.find((x) => x.start === i)
+                if (g) return <th key={i} colSpan={g.span} className="border-l border-zinc-200 px-3 pt-2 pb-0 text-center font-medium">{g.label}</th>
+                if (groups.some((x) => i > x.start && i < x.start + x.span)) return null
+                return <th key={i} />
+              })}
+            </tr>
+          )}
           <tr>{head.map((h, i) => <th key={i} className={cx('whitespace-nowrap px-3 py-2 font-medium', align(i))}>{h}</th>)}</tr>
         </thead>
         <tbody>
@@ -221,7 +236,8 @@ function Detail({ v, codes }: { v: SharedView; codes: Codes }) {
   return (
     <Section title="Budget detail" sub="Pre-production is one-off; weekly running is per week, × the running weeks. * Wages lines include holiday pay, NI and pension.">
       <Table
-        minWidth="60rem"
+        minWidth="62rem"
+        groups={[{ start: 3, span: 4, label: 'Pre-production' }, { start: 7, span: 4, label: 'Weekly running' }, { start: 11, span: 1, label: 'Whole run' }]}
         head={['Account', 'Department', 'Detail', 'Qty', 'Rate', 'X', 'Pre-prod', 'Qty', 'Rate', 'X', 'Per week', 'Over run']}
         right={[3, 4, 5, 6, 7, 8, 9, 10, 11]}
         rows={rows}
