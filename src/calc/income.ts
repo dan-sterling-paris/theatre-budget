@@ -93,6 +93,8 @@ export interface RunInputs {
   show: IncomeShow
   royalties: RoyaltyInput[]
   otherIncome: Pick<IncomeLine, 'amount_pence'>[]
+  /** Theatre Tax Relief counted towards recoupment (0 if not). */
+  ttrCredit?: number
   /** Pre-production incl. contingency: the amount to recoup. */
   preTotal: number
   weeklyRunning: number
@@ -103,7 +105,8 @@ export interface RunInputs {
 export interface RunSummary {
   weeks: (Week & { start: string | null })[]
   otherIncome: number
-  /** Pre-production + contingency − other income. */
+  ttr: number
+  /** Pre-production + contingency − other income − TTR. */
   recoupable: number
   producerTotal: number
   royaltiesTotal: number
@@ -122,7 +125,8 @@ export function runSummary(inp: RunInputs, soldPct = inp.show.sold_pct): RunSumm
   const t = timeline(show)
   const runWeeks = t.runningWeeks
   const otherIncome = inp.otherIncome.reduce((a, l) => a + Number(l.amount_pence), 0)
-  const recoupable = inp.preTotal - otherIncome
+  const ttr = inp.ttrCredit ?? 0
+  const recoupable = inp.preTotal - otherIncome - ttr
   const perfs = inp.performances?.length ? inp.performances : generatePerformances(show.perf_pattern, t.firstPerf, t.closing).map((p) => ({ ...p, capacity: null, entered: false, gross_pence: 0 }))
 
   // Gross per running week. Without dates, assume every running week plays the full pattern.
@@ -163,6 +167,7 @@ export function runSummary(inp: RunInputs, soldPct = inp.show.sold_pct): RunSumm
   return {
     weeks,
     otherIncome,
+    ttr,
     recoupable,
     producerTotal: sum((w) => w.producer),
     royaltiesTotal: sum((w) => w.royalties),

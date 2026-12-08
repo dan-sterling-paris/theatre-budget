@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { generatePerformances } from '../calc/income'
 import { parseCompany, planCompanySync, type CompanyPlan } from '../company/company'
-import type { MasterTextDiff } from '../master/masterText'
+import { guessFollowsRehearsals, type MasterTextDiff } from '../master/masterText'
 import { supabase } from './supabase'
 import { timeline } from './timeline'
 import {
@@ -28,6 +28,7 @@ function normShow(s: Show): Show {
     producer_guarantee_pence: Number(s.producer_guarantee_pence), guarantee_fee_pence: Number(s.guarantee_fee_pence),
     perf_pattern: s.perf_pattern ?? DEFAULT_PATTERN,
     timeline_anchor: s.timeline_anchor ?? 'start',
+    ttr_enabled: s.ttr_enabled ?? true, ttr_touring: s.ttr_touring ?? false, ttr_in_recoup: s.ttr_in_recoup ?? true,
   }
 }
 function normLine(l: BudgetLine): BudgetLine {
@@ -35,7 +36,7 @@ function normLine(l: BudgetLine): BudgetLine {
     ...l,
     sort_order: Number(l.sort_order), pre_qty: Number(l.pre_qty), pre_rate_pence: Number(l.pre_rate_pence),
     pre_x: num(l.pre_x) as number | null, run_qty: Number(l.run_qty), run_rate_pence: Number(l.run_rate_pence),
-    run_x: Number(l.run_x), vat_rate: Number(l.vat_rate),
+    run_x: Number(l.run_x), vat_rate: Number(l.vat_rate), ttr: l.ttr ?? true, ttr_uk_pct: Number(l.ttr_uk_pct ?? 100),
   }
 }
 
@@ -50,6 +51,7 @@ export function useSettings() {
       return {
         holiday_pct: Number(row.holiday_pct), employer_ni_pct: Number(row.employer_ni_pct),
         ni_weekly_threshold_pence: Number(row.ni_weekly_threshold_pence), pension_pct: Number(row.pension_pct), per_diem_pence: Number(row.per_diem_pence),
+        ttr_rate_pct: Number(row.ttr_rate_pct ?? 40), ttr_touring_rate_pct: Number(row.ttr_touring_rate_pct ?? 45), ttr_cap_pct: Number(row.ttr_cap_pct ?? 80),
       }
     },
   })
@@ -133,8 +135,8 @@ export type NewLine = Omit<BudgetLine, 'id' | 'decided_at'>
 export function blankLine(versionId: string, department: string): NewLine {
   return {
     version_id: versionId, master_line_id: null, department, name: '', sort_order: 100000, decision: 'include',
-    pre_qty: 1, pre_rate_pence: 0, pre_x: null, run_qty: 1, run_rate_pence: 0, run_x: 1, wages: false,
-    holiday: true, employer_ni: true, pension: true, vat_rate: 20, notes: null,
+    pre_qty: 1, pre_rate_pence: 0, pre_x: 1, run_qty: 1, run_rate_pence: 0, run_x: 1, wages: false,
+    holiday: true, employer_ni: true, pension: true, vat_rate: 20, ttr: true, ttr_uk_pct: 100, notes: null,
     source: 'custom', company_key: null, skipped_by_company: false,
   }
 }
@@ -143,7 +145,9 @@ export function lineFromMaster(m: MasterLine, versionId: string): NewLine {
   return {
     ...blankLine(versionId, m.department),
     master_line_id: m.id, name: m.name, sort_order: m.sort_order, decision: 'pending',
-    wages: m.wages, vat_rate: m.default_vat_rate, notes: m.notes, source: 'master',
+    wages: m.wages, ttr: m.ttr ?? true, vat_rate: m.default_vat_rate, notes: m.notes, source: 'master',
+    // Wages and per-week rehearsal costs follow the rehearsal weeks; one-off costs are × 1.
+    pre_x: m.wages || guessFollowsRehearsals(m.name) ? null : 1,
   }
 }
 
@@ -159,7 +163,7 @@ async function applyCompanyPlan(plan: CompanyPlan, versionId: string) {
       await supabase.from('tb_budget_lines').insert(
         plan.insert.map(({ member, sort_order }) => ({
           ...blankLine(versionId, member.department),
-          name: member.label, sort_order, wages: true, vat_rate: 0, decision: 'pending', source: 'company', company_key: member.key,
+          name: member.label, sort_order, wages: true, pre_x: null, vat_rate: 0, decision: 'pending', source: 'company', company_key: member.key,
         })),
       ),
     )
@@ -214,7 +218,7 @@ export function useCreateShow() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ input, master }: { input: ShowInput; master: MasterLine[] }) => {
-      const show = normShow(must(await supabase.from('tb_shows').insert(withDerivedDates({ ...input, ticket_vat: input.vat_registered })).select().single()) as Show)
+      const show = normShow(must(await supabase.from('tb_shows').insert(withDerivedDates({ ...input, ticket_vat: input.vat_registered, ttr_touring: input.scale === 'Touring' })).select().single()) as Show)
       const version = must(await supabase.from('tb_budget_versions').insert({ show_id: show.id, name: 'Budget' }).select().single()) as { id: string }
       must(await supabase.from('tb_shows').update({ current_version_id: version.id }).eq('id', show.id))
       const active = master.filter((m) => m.active)
@@ -431,6 +435,15 @@ export function useSaveMasterText() {
       }
       if (diff.removed.length) must(await supabase.from('tb_master_lines').update({ active: false, updated_at: now }).in('id', diff.removed.map((m) => m.id)))
     },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['master'] }),
+  })
+}
+
+export function useSetMasterTtr() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, ttr }: { id: string; ttr: boolean }) =>
+      must(await supabase.from('tb_master_lines').update({ ttr, updated_at: new Date().toISOString() }).eq('id', id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['master'] }),
   })
 }

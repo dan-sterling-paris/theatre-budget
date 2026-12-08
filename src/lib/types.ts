@@ -7,6 +7,10 @@ export interface Settings {
   ni_weekly_threshold_pence: number
   pension_pct: number
   per_diem_pence: number
+  /** Theatre Tax Relief: non-touring rate, touring rate, cap on UK core as % of total core. */
+  ttr_rate_pct: number
+  ttr_touring_rate_pct: number
+  ttr_cap_pct: number
 }
 
 export interface MasterLine {
@@ -14,6 +18,8 @@ export interface MasterLine {
   department: string
   name: string
   wages: boolean
+  /** Counts as TTR core expenditure by default. */
+  ttr: boolean
   default_vat_rate: number
   notes: string | null
   sort_order: number
@@ -67,6 +73,11 @@ export interface Show {
   guarantee_fee_pence: number
   guarantee_per: 'week' | 'run'
   coprod_share_pct: number
+  // Theatre Tax Relief
+  ttr_enabled: boolean
+  ttr_touring: boolean
+  /** The credit reduces the amount to recoup. */
+  ttr_in_recoup: boolean
   created_at: string
 }
 
@@ -93,6 +104,10 @@ export interface BudgetLine {
   employer_ni: boolean
   pension: boolean
   vat_rate: number
+  /** Pre-production cost counts as TTR core expenditure. */
+  ttr: boolean
+  /** Share of the line spent in the UK. */
+  ttr_uk_pct: number
   notes: string | null
   decided_at: string | null
   source: 'master' | 'company' | 'custom'
@@ -150,6 +165,9 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'user_id'> = {
   ni_weekly_threshold_pence: 9600,
   pension_pct: 3,
   per_diem_pence: 0,
+  ttr_rate_pct: 40,
+  ttr_touring_rate_pct: 45,
+  ttr_cap_pct: 80,
 }
 
 export const DEFAULT_PATTERN: PerfPattern = { eve: [1, 2, 3, 4, 5, 6], mat: [4, 6], eve_time: '19:30', mat_time: '14:30' }

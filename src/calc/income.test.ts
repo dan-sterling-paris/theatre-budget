@@ -79,3 +79,14 @@ describe('run, break-even, recoupment', () => {
     expect(rows[9].weeksToRecoup).toBeNull()
   })
 })
+
+describe('TTR in the run', () => {
+  it('reduces the amount to recoup', () => {
+    const inp = { show: SHOW, royalties: [], otherIncome: [{ amount_pence: 100000 }], preTotal: 2100000, weeklyRunning: 300000 }
+    const without = runSummary(inp, 100)
+    const withTtr = runSummary({ ...inp, ttrCredit: 500000 }, 100)
+    expect(withTtr.recoupable).toBe(without.recoupable - 500000)
+    expect(withTtr.net).toBe(without.net + 500000)
+    expect(breakEven({ ...inp, ttrCredit: 500000 }).recoupPct!).toBeLessThan(breakEven(inp).recoupPct!)
+  })
+})

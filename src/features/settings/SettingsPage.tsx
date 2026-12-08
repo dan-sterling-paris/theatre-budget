@@ -31,6 +31,18 @@ export function SettingsPage({ email }: { email?: string }) {
           <ErrorNote error={save.error} />
           <Button className="w-full" disabled={save.isPending} onClick={() => save.mutate(v)}>{save.isSuccess ? 'Saved' : 'Save'}</Button>
         </Card>
+        <Card className="space-y-4">
+          <div>
+            <div className="font-medium">Theatre Tax Relief</div>
+            <p className="text-sm text-zinc-500">Relief = rate × UK core expenditure, capped at a share of total core. Rates from April 2025; check them each Budget.</p>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div><Label>Non-touring</Label><NumberInput value={v.ttr_rate_pct} onChange={(ttr_rate_pct) => set({ ttr_rate_pct })} suffix="%" /></div>
+            <div><Label>Touring</Label><NumberInput value={v.ttr_touring_rate_pct} onChange={(ttr_touring_rate_pct) => set({ ttr_touring_rate_pct })} suffix="%" /></div>
+            <div><Label hint="of core">UK cap</Label><NumberInput value={v.ttr_cap_pct} onChange={(ttr_cap_pct) => set({ ttr_cap_pct })} suffix="%" /></div>
+          </div>
+          <Button className="w-full" disabled={save.isPending} onClick={() => save.mutate(v)}>{save.isSuccess ? 'Saved' : 'Save'}</Button>
+        </Card>
         <Card className="flex items-center justify-between text-sm">
           <span className="truncate text-zinc-500">{email}</span>
           <Button variant="secondary" onClick={() => supabase.auth.signOut()}>Sign out</Button>

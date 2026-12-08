@@ -32,10 +32,10 @@ export interface LineBreakdown {
   total: number
 }
 
-/** Pre-production X for a line: its own value, else rehearsal weeks for wages lines. */
-export function preX(line: Pick<BudgetLine, 'pre_x' | 'wages'>, show: TimelineShow): number {
+/** Pre-production X for a line: its own value, or (when blank) the rehearsal weeks, so it moves with the timeline. */
+export function preX(line: Pick<BudgetLine, 'pre_x'>, show: TimelineShow): number {
   if (line.pre_x !== null && line.pre_x !== undefined) return Number(line.pre_x)
-  return line.wages ? timeline(show).rehearsalWeeks : 1
+  return timeline(show).rehearsalWeeks
 }
 
 function section(qty: number, rate: number, x: number, line: LineInputs, s: OnCostSettings, vatRegistered: boolean): SectionCost {

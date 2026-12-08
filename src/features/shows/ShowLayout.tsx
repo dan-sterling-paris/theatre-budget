@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { breakEven, incomeReady, runSummary, type RunInputs } from '../../calc/income'
 import { showTotals } from '../../calc/totals'
+import { ttrEstimate } from '../../calc/ttr'
 import { cx, Empty, ErrorNote, RowLink, Sheet, Spinner } from '../../components/ui'
 import { useExpenses, useIncomeLines, useLines, usePerformances, useRoyalties, useSettings, useShow } from '../../lib/api'
 import { BoxOfficeSheet } from '../boxoffice/BoxOfficeSheet'
@@ -29,12 +30,19 @@ export function ShowLayout() {
     () => (show.data && settings.data ? showTotals(ordered, expenses.data ?? [], settings.data, show.data) : null),
     [ordered, expenses.data, settings.data, show.data],
   )
+  const ttr = useMemo(
+    () => (show.data && settings.data ? ttrEstimate(ordered, settings.data, show.data, perfs.data?.length || undefined) : null),
+    [ordered, settings.data, show.data, perfs.data],
+  )
   const runInputs: RunInputs | null = useMemo(
     () =>
-      show.data && totals
-        ? { show: show.data, royalties: royalties.data ?? [], otherIncome: income.data ?? [], preTotal: totals.preTotal, weeklyRunning: totals.weekly, performances: perfs.data ?? [] }
+      show.data && totals && ttr
+        ? {
+            show: show.data, royalties: royalties.data ?? [], otherIncome: income.data ?? [], preTotal: totals.preTotal,
+            weeklyRunning: totals.weekly, performances: perfs.data ?? [], ttrCredit: ttr.towardsRecoup,
+          }
         : null,
-    [show.data, totals, royalties.data, income.data, perfs.data],
+    [show.data, totals, royalties.data, income.data, perfs.data, ttr],
   )
   const ready = show.data ? incomeReady(show.data) : false
   const run = useMemo(() => (runInputs && ready ? runSummary(runInputs) : null), [runInputs, ready])
@@ -42,7 +50,7 @@ export function ShowLayout() {
 
   const error = show.error || lines.error || expenses.error || settings.error || perfs.error || royalties.error || income.error
   if (error) return <div className="p-4"><ErrorNote error={error} /></div>
-  if (!show.data || !settings.data || !totals || !runInputs || lines.isLoading || expenses.isLoading) return <Spinner />
+  if (!show.data || !settings.data || !totals || !ttr || !runInputs || lines.isLoading || expenses.isLoading) return <Spinner />
   if (!show.data.current_version_id) return <Empty title="This show has no budget version." />
 
   const ctx: ShowCtx = {
@@ -54,6 +62,7 @@ export function ShowLayout() {
     incomeLines: income.data ?? [],
     settings: settings.data,
     totals,
+    ttr,
     runInputs,
     run,
     breakEven: be,

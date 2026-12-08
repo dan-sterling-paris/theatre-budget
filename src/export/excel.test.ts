@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { line } from '../test/fixtures'
 import { lineBreakdown } from '../calc/lineCost'
 import { showTotals } from '../calc/totals'
+import { ttrEstimate } from '../calc/ttr'
 import { DEFAULT_PATTERN, DEFAULT_SETTINGS, type Expense, type Show } from '../lib/types'
 import { exportData } from './data'
 import { buildWorkbook, refsOf } from './excel'
@@ -36,16 +37,16 @@ const SHOW: Show = {
   contingency_pct: 7.5, reserve_weeks: 2, status: 'active', current_version_id: 'v', company_text: '',
   capacity: 120, avg_ticket_pence: 2250, sold_pct: 65, ticket_vat: true, booking_fee_pct: 7, perf_pattern: DEFAULT_PATTERN,
   deal_type: 'split', venue_pct: 30, venue_min_pence: 60000, producer_guarantee_pence: 0, guarantee_fee_pence: 0, guarantee_per: 'week',
-  coprod_share_pct: 50, created_at: '',
+  coprod_share_pct: 50, ttr_enabled: true, ttr_touring: false, ttr_in_recoup: true, created_at: '',
 }
 const S = { ...DEFAULT_SETTINGS }
 const LINES = [
   line({ id: 'dir', department: 'Fees', name: 'Director', pre_rate_pence: 150000, pre_x: 1, vat_rate: 0 }),
-  line({ id: 'des', department: 'Fees', name: 'Designer', pre_rate_pence: 99999, pre_x: 1, vat_rate: 20 }),
-  line({ id: 'cast', department: 'Salaries', name: 'Cast / Principals', wages: true, pre_qty: 2, pre_rate_pence: 61733, run_qty: 2, run_rate_pence: 60117, vat_rate: 0 }),
+  line({ id: 'des', department: 'Fees', name: 'Designer', pre_rate_pence: 99999, pre_x: 1, vat_rate: 20, ttr_uk_pct: 37.5 }),
+  line({ id: 'cast', department: 'Salaries', name: 'Cast / Principals', wages: true, pre_x: null, pre_qty: 2, pre_rate_pence: 61733, run_qty: 2, run_rate_pence: 60117, vat_rate: 0 }),
   line({ id: 'sm', department: 'Salaries', name: 'Stage Manager', wages: true, holiday: false, pre_rate_pence: 9000, pre_x: 2.5, run_rate_pence: 54511, vat_rate: 0 }),
   line({ id: 'lx', department: 'Physical Production', name: 'Lighting Hires', run_rate_pence: 452837, run_x: 0.2 }),
-  line({ id: 'pr', department: 'Press & Marketing', name: 'PR Fees', pre_qty: 1.2, pre_rate_pence: 150000, pre_x: 1, run_rate_pence: 33333 }),
+  line({ id: 'pr', department: 'Press & Marketing', name: 'PR Fees', ttr: false, pre_qty: 1.2, pre_rate_pence: 150000, pre_x: 1, run_rate_pence: 33333 }),
   line({ id: 'off', department: 'Fees', name: 'Skipped', decision: 'skip', pre_rate_pence: 777 }),
 ]
 const EXP: Expense[] = [
@@ -60,8 +61,9 @@ const INC = [{ id: 'i1', show_id: 's', name: 'Arts Council', amount_pence: 15000
 
 function data(show: Show) {
   const totals = showTotals(LINES, EXP, S, show)
-  const runInputs = { show, royalties: ROY, otherIncome: INC, preTotal: totals.preTotal, weeklyRunning: totals.weekly, performances: [] }
-  return { d: exportData({ show, settings: S, lines: LINES, totals, expenses: EXP, performances: [], royalties: ROY, incomeLines: INC, runInputs }), totals }
+  const ttr = ttrEstimate(LINES, S, show)
+  const runInputs = { show, royalties: ROY, otherIncome: INC, preTotal: totals.preTotal, weeklyRunning: totals.weekly, performances: [], ttrCredit: ttr.towardsRecoup }
+  return { d: exportData({ show, settings: S, lines: LINES, totals, ttr, expenses: EXP, performances: [], royalties: ROY, incomeLines: INC, runInputs }), totals, ttr }
 }
 
 describe('excel export', () => {
@@ -69,10 +71,12 @@ describe('excel export', () => {
     ['not VAT registered, split deal', SHOW],
     ['VAT registered, hire', { ...SHOW, vat_registered: true, deal_type: 'hire' }],
     ['guarantee per run', { ...SHOW, deal_type: 'guarantee', guarantee_fee_pence: 2500000, guarantee_per: 'run' }],
+    ['touring TTR, not in recoupment', { ...SHOW, ttr_touring: true, ttr_in_recoup: false }],
+    ['TTR off', { ...SHOW, ttr_enabled: false }],
   ]
   for (const [name, show] of cases) {
     it(`formulas recalculate to the app's numbers: ${name}`, async () => {
-      const { d, totals } = data(show)
+      const { d, totals, ttr } = data(show)
       const wb = await buildWorkbook(d)
       const get = recalc(wb)
       const refs = refsOf(wb)
@@ -91,6 +95,8 @@ describe('excel export', () => {
       expect(get('Top Sheet', `D${refs.capRow}`)).toBeCloseTo(pounds(totals.capitalisation), 6)
       expect(get('Top Sheet', `D${refs.capRow + 2}`)).toBeCloseTo(pounds(totals.total), 6)
       expect(get(B, `T${refs.totalRow}`)).toBeCloseTo(pounds(totals.actual - totals.unallocated), 6)
+      expect(get('Top Sheet', `D${refs.ttrCreditRow}`), 'TTR credit').toBeCloseTo(pounds(ttr.credit), 6)
+      expect(get('Recoupment Schedule', 'B6'), 'to recoup').toBeCloseTo(pounds(d.run!.recoupable), 6)
 
       d.schedule.forEach((row, i) => {
         const c = 'BCDEFGHIJK'[i]
@@ -111,8 +117,9 @@ describe('excel export, fully funded', () => {
   it('shows 0 weeks to recoup when other income covers pre-production', async () => {
     const totals = showTotals(LINES, EXP, S, SHOW)
     const inc = [{ ...INC[0], amount_pence: totals.preTotal + 100 }]
-    const runInputs = { show: SHOW, royalties: ROY, otherIncome: inc, preTotal: totals.preTotal, weeklyRunning: totals.weekly, performances: [] }
-    const d = exportData({ show: SHOW, settings: S, lines: LINES, totals, expenses: EXP, performances: [], royalties: ROY, incomeLines: inc, runInputs })
+    const ttr = ttrEstimate(LINES, S, SHOW)
+    const runInputs = { show: SHOW, royalties: ROY, otherIncome: inc, preTotal: totals.preTotal, weeklyRunning: totals.weekly, performances: [], ttrCredit: ttr.towardsRecoup }
+    const d = exportData({ show: SHOW, settings: S, lines: LINES, totals, ttr, expenses: EXP, performances: [], royalties: ROY, incomeLines: inc, runInputs })
     const wb = await buildWorkbook(d)
     const get = recalc(wb)
     expect(get('Recoupment Schedule', `B${refsOf(wb).royTotRow + 3}`)).toBe(0)

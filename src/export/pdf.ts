@@ -10,7 +10,7 @@ const g = (p: number) => formatGBP(p, true)
 
 /** Budget summary (and optionally full detail) as a PDF for investors, funders and boards. */
 export function buildPdf(d: ExportData, full: boolean): Blob {
-  const { show, t, totals, run, breakEven } = d
+  const { show, t, totals, run, breakEven, ttr } = d
   // The detailed version needs the width: landscape. The summary stays portrait.
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: full ? 'landscape' : 'portrait' })
   const W = doc.internal.pageSize.getWidth()
@@ -33,8 +33,10 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
       foot: opts.foot,
       margin: { left: M, right: M },
       theme: 'plain',
-      styles: { fontSize: 9, cellPadding: { top: 3, bottom: 3, left: 4, right: 4 }, textColor: 30 },
-      headStyles: { fontStyle: 'bold', textColor: MUTED, lineWidth: { bottom: 0.5 }, lineColor: 200 },
+      // One line per row: long text is cut with an ellipsis rather than wrapping into taller rows.
+      styles: { fontSize: 9, cellPadding: { top: 3.5, bottom: 3.5, left: 4, right: 4 }, textColor: 30, overflow: 'ellipsize' },
+      alternateRowStyles: { fillColor: [248, 248, 250] },
+      headStyles: { fontStyle: 'bold', textColor: MUTED, lineWidth: { bottom: 0.5 }, lineColor: 200, overflow: 'linebreak' },
       footStyles: { fontStyle: 'bold', textColor: 20, lineWidth: { top: 0.5 }, lineColor: 120 },
       columnStyles: Object.fromEntries((opts.right ?? []).map((i) => [i, { halign: 'right' }])),
       didParseCell: (h) => { if (opts.right?.includes(h.column.index)) h.cell.styles.halign = 'right' },
@@ -62,6 +64,10 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
     tiles.push([`Net at ${show.sold_pct}% sold`, g(run.net)])
     tiles.push(['Weekly break-even', breakEven?.weeklyPct == null ? 'n/a' : `${breakEven.weeklyPct}%`])
     tiles.push(['Recoups at', breakEven?.recoupPct == null ? 'n/a' : `${breakEven.recoupPct}%`])
+  }
+  if (ttr.enabled) {
+    tiles.push(['Theatre Tax Relief (est.)', g(ttr.credit)])
+    tiles.push(['Capitalisation after TTR', g(totals.capitalisation - ttr.credit)])
   }
   const tw = (W - 2 * M - 10 * 2) / 3
   tiles.forEach(([k, v], i) => {
@@ -100,6 +106,27 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
       ],
     },
   )
+
+  // ---------- Theatre Tax Relief ----------
+  if (ttr.enabled) {
+    heading(`Theatre Tax Relief (estimate, ${show.ttr_touring ? 'touring' : 'non-touring'} rate ${ttr.rate}%)`)
+    table(
+      ['', 'Amount'],
+      [
+        ['Core expenditure (qualifying pre-production)', g(ttr.core)],
+        ['UK core expenditure', g(ttr.ukCore)],
+        [`Cap (${d.settings.ttr_cap_pct}% of core)`, g(ttr.cap)],
+        ['Qualifying expenditure', g(ttr.qualifying)],
+      ],
+      {
+        right: [1],
+        foot: [
+          [`Estimated credit (${ttr.rate}%)`, g(ttr.credit)],
+          [show.ttr_in_recoup ? 'Reduces the amount to recoup' : 'Not counted towards recoupment', ''],
+        ],
+      },
+    )
+  }
 
   // ---------- income ----------
   if (run && d.schedule.length) {
@@ -158,6 +185,7 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
           hasPre ? num(ln.pre_qty) : '', hasPre ? rate(ln.pre_rate_pence) : '', hasPre ? num(l.b.preX) : '', l.pre ? g(l.pre) : '',
           hasRun ? num(ln.run_qty) : '', hasRun ? rate(ln.run_rate_pence) : '', hasRun ? num(ln.run_x) : '', l.weekly ? g(l.weekly) : '',
           l.b.running && on ? g(l.b.running) : '', l.actual ? g(l.actual) : '', g(l.remaining),
+          on && ln.ttr && l.pre ? `${Math.round(Number(ln.ttr_uk_pct))}%` : '–',
         ])
       }
       const run = dt.lines.reduce((a, l) => a + (l.line.decision === 'include' ? l.b.running : 0), 0)
@@ -166,6 +194,7 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
         { content: '', colSpan: 3, styles: subtotal }, { content: g(dt.pre), styles: subtotal },
         { content: '', colSpan: 3, styles: subtotal }, { content: g(dt.weekly), styles: subtotal },
         { content: g(run), styles: subtotal }, { content: g(dt.actual), styles: subtotal }, { content: g(dt.remaining), styles: subtotal },
+        { content: '', styles: subtotal },
       ])
     }
     const blank = (n: number) => ({ content: '', colSpan: n })
@@ -174,21 +203,24 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
       margin: { left: M, right: M, bottom: 36 },
       theme: 'plain',
       head: [
-        [blank(3), { content: 'PRE-PRODUCTION', colSpan: 4, styles: { halign: 'center' } }, { content: 'WEEKLY RUNNING', colSpan: 4, styles: { halign: 'center' } }, blank(3)],
-        ['Account', 'Department', 'Detail', 'Qty', 'Rate', 'X', 'Total', 'Qty', 'Rate', 'X', 'Total / wk', `Over ${totals.runningWeeks} wks`, 'Actual', 'Remaining'],
+        [blank(3), { content: 'PRE-PRODUCTION', colSpan: 4, styles: { halign: 'center' } }, { content: 'WEEKLY RUNNING', colSpan: 4, styles: { halign: 'center' } }, blank(4)],
+        ['Account', 'Department', 'Detail', 'Qty', 'Rate', 'X', 'Total', 'Qty', 'Rate', 'X', 'Total / wk', `Over ${totals.runningWeeks} wks`, 'Actual', 'Remaining', 'TTR UK'],
       ],
       body,
       foot: [[
         '', { content: 'TOTAL', colSpan: 2 }, blank(3), g(totals.preSubtotal), blank(3), g(totals.weekly), g(totals.running), g(totals.actual - totals.unallocated), g(totals.total - totals.contingency - (totals.actual - totals.unallocated)),
+        ttr.enabled ? g(ttr.credit) : '',
       ]],
-      styles: { fontSize: 7.5, cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 }, textColor: 30, overflow: 'linebreak' },
-      headStyles: { fontStyle: 'bold', textColor: MUTED, fontSize: 7, lineWidth: { bottom: 0.5 }, lineColor: 200 },
+      // Fixed one-line rows: text that doesn't fit is cut with an ellipsis instead of wrapping.
+      styles: { fontSize: 8, cellPadding: { top: 3.5, bottom: 3.5, left: 3, right: 3 }, textColor: 30, overflow: 'ellipsize', valign: 'middle' },
+      alternateRowStyles: { fillColor: [250, 250, 251] },
+      headStyles: { fontStyle: 'bold', textColor: MUTED, fontSize: 7, lineWidth: { bottom: 0.5 }, lineColor: 200, overflow: 'linebreak' },
       footStyles: { fontStyle: 'bold', textColor: 20, lineWidth: { top: 0.75 }, lineColor: 80 },
       columnStyles: {
-        0: { cellWidth: 44 }, 1: { cellWidth: 92 }, 2: { cellWidth: 'auto' },
-        3: { cellWidth: 28, halign: 'right' }, 4: { cellWidth: 48, halign: 'right' }, 5: { cellWidth: 24, halign: 'right' }, 6: { cellWidth: 52, halign: 'right' },
-        7: { cellWidth: 28, halign: 'right' }, 8: { cellWidth: 48, halign: 'right' }, 9: { cellWidth: 24, halign: 'right' }, 10: { cellWidth: 52, halign: 'right' },
-        11: { cellWidth: 58, halign: 'right' }, 12: { cellWidth: 50, halign: 'right' }, 13: { cellWidth: 56, halign: 'right' },
+        0: { cellWidth: 44 }, 1: { cellWidth: 82, textColor: MUTED }, 2: { cellWidth: 'auto' },
+        3: { cellWidth: 26, halign: 'right' }, 4: { cellWidth: 48, halign: 'right' }, 5: { cellWidth: 24, halign: 'right' }, 6: { cellWidth: 50, halign: 'right' },
+        7: { cellWidth: 26, halign: 'right' }, 8: { cellWidth: 48, halign: 'right' }, 9: { cellWidth: 24, halign: 'right' }, 10: { cellWidth: 50, halign: 'right' },
+        11: { cellWidth: 54, halign: 'right' }, 12: { cellWidth: 46, halign: 'right' }, 13: { cellWidth: 52, halign: 'right' }, 14: { cellWidth: 36, halign: 'right' },
       },
       didParseCell: (h) => {
         if (h.section !== 'body' && h.column.index >= 3 && h.row.index === (h.section === 'head' ? 1 : 0)) h.cell.styles.halign = 'right'
@@ -197,7 +229,7 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
     })
     y = lastY() + 12
     doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...MUTED)
-    doc.text(`* Wages: the rate is the weekly fee; totals add holiday pay ${d.settings.holiday_pct}%, employer's NI ${d.settings.employer_ni_pct}% and pension ${d.settings.pension_pct}%. Pre-production totals exclude ${show.contingency_pct}% contingency (${g(totals.contingency)}).`, M, y)
+    doc.text(`* Wages: the rate is the weekly fee; totals add holiday pay ${d.settings.holiday_pct}%, employer's NI ${d.settings.employer_ni_pct}% and pension ${d.settings.pension_pct}%. Pre-production totals exclude ${show.contingency_pct}% contingency (${g(totals.contingency)}). TTR UK: share of the line counted as UK core expenditure (– = not core).`, M, y)
     y += 26
     if (d.expenses.length) {
       heading('Spend')

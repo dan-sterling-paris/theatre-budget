@@ -9,7 +9,7 @@ import { useShowCtx } from '../shows/context'
 const DEAL = { split: 'Box office split', hire: 'Straight hire', guarantee: 'Guarantee / fee' }
 
 export function IncomePage() {
-  const { show, runInputs, run, breakEven, royalties, incomeLines, totals } = useShowCtx()
+  const { show, runInputs, run, breakEven, royalties, incomeLines, totals, ttr } = useShowCtx()
   const [sold, setSold] = useState(show.sold_pct)
   const toggle = useToggleIncomeReceived(show.id)
   const at = useMemo(() => (run ? runSummary(runInputs, sold) : null), [runInputs, sold, run])
@@ -108,8 +108,29 @@ export function IncomePage() {
               </tbody>
             </table>
           </Card>
-          <p className="mt-1 px-1 text-[11px] text-zinc-400">Full weeks at {show.capacity} seats × {week.perfs} performances × {formatGBP(show.avg_ticket_pence)}. To recoup: pre-production + contingency{run.otherIncome ? ' − other income' : ''} = {formatGBP(run.recoupable, true)}.</p>
+          <p className="mt-1 px-1 text-[11px] text-zinc-400">Full weeks at {show.capacity} seats × {week.perfs} performances × {formatGBP(show.avg_ticket_pence)}. To recoup: pre-production + contingency{run.otherIncome ? ' − other income' : ''}{run.ttr ? ' − TTR' : ''} = {formatGBP(run.recoupable, true)}.</p>
         </section>
+
+        {ttr.enabled && (
+          <Card className="num space-y-1 text-sm">
+            <div className="mb-1 flex items-baseline justify-between">
+              <span className="font-medium">Theatre Tax Relief (estimate)</span>
+              <Link to="../settings" className="text-xs text-accent">Settings</Link>
+            </div>
+            <Row label="Core expenditure (qualifying pre-production)" value={ttr.core} />
+            <Row label="UK core expenditure" value={ttr.ukCore} />
+            <Row label="Cap (share of core that can qualify)" value={ttr.cap} />
+            <Row label="Qualifying" value={ttr.qualifying} strong />
+            <div className="flex justify-between border-t border-zinc-100 pt-2 text-base font-semibold">
+              <span>{show.ttr_touring ? 'Touring' : 'Non-touring'} rate {ttr.rate}%</span>
+              <span className="text-emerald-700">{formatGBP(ttr.credit)}</span>
+            </div>
+            <p className="text-xs text-zinc-400">
+              {show.ttr_in_recoup ? 'Reduces the amount to recoup.' : 'Not counted towards recoupment (switch in show settings).'} Assumes the loss is surrendered for a payable credit.
+            </p>
+            {ttr.notes.map((n) => <p key={n} className="text-xs text-amber-700">{n}</p>)}
+          </Card>
+        )}
 
         <Link to="setup?step=4" className="block">
           <Card><div className="text-xs text-zinc-500">Venue deal</div><div className="font-medium">{DEAL[show.deal_type]}</div><div className="text-sm text-zinc-500">{dealLine}</div></Card>

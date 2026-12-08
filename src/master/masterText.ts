@@ -1,10 +1,18 @@
 import type { MasterLine } from '../lib/types'
 
-export interface TextLine { department: string; name: string; wages: boolean; default_vat_rate: number; sort_order: number }
+export interface TextLine { department: string; name: string; wages: boolean; ttr: boolean; default_vat_rate: number; sort_order: number }
 export interface TextParse { lines: TextLine[]; errors: { line: number; text: string; message: string }[] }
 
 const WAGES_DEPT = /salar|wage|\bcast\b|stage manag|crew|musician|band|ensemble|wardrobe (&|and )?hair staff|technical staff|company manag/i
 const WAGES_NAME = /\bactors?\b|principal|ensemble|understud|swing|stage manager|\b[acd]sm\b|company manager|dresser|\bcrew\b|\blx ?\d|sound ?\d|musician|musical director|chaperone|wardrobe (mistress|master|deputy|assistant)/i
+
+const NOT_CORE = /press|marketing|advertis|publicity|public relations|\bpr\b|admin|insurance|legal|accounting|audit|bank|financ|interest|sundry|royalt|front of house|box office|deposit/i
+
+/** Per-week rehearsal costs that should scale with the rehearsal weeks (wages always do). */
+export const guessFollowsRehearsals = (name: string) => /rehearsal (room|space|studio|venue|hire)|rehearsal (pianist|musician|accompanist)/i.test(name)
+
+/** Guess whether a line counts as Theatre Tax Relief core expenditure. Changeable later. */
+export const guessTtr = (department: string, name: string) => !NOT_CORE.test(`${department} ${name}`)
 
 /** Guess whether a line is wages (adds holiday, NI and pension). Changeable later. */
 export const guessWages = (department: string, name: string) => WAGES_DEPT.test(department) || WAGES_NAME.test(name)
@@ -57,7 +65,7 @@ export function parseMasterText(text: string): TextParse {
     if (seen.has(key)) return
     seen.add(key)
     const wages = guessWages(department, name)
-    lines.push({ department, name, wages, default_vat_rate: wages ? 0 : 20, sort_order: lines.length })
+    lines.push({ department, name, wages, ttr: guessTtr(department, name), default_vat_rate: wages ? 0 : 20, sort_order: lines.length })
   })
   return { lines, errors }
 }

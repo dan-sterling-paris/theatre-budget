@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
 import { lineBreakdown, type CostShow } from '../../calc/lineCost'
 import { cx, Label, MoneyInput, Segmented, Toggle } from '../../components/ui'
-import { formatGBP } from '../../lib/money'
-import { timeline } from '../../lib/timeline'
-import type { BudgetLine, Settings } from '../../lib/types'
+import { formatGBP, pct } from '../../lib/money'
+import { fmtWeeks, timeline } from '../../lib/timeline'
+import type { BudgetLine, Settings, Show } from '../../lib/types'
 
 export type Draft = Pick<
   BudgetLine,
   | 'pre_qty' | 'pre_rate_pence' | 'pre_x' | 'run_qty' | 'run_rate_pence' | 'run_x'
-  | 'wages' | 'holiday' | 'employer_ni' | 'pension' | 'vat_rate' | 'notes'
+  | 'wages' | 'holiday' | 'employer_ni' | 'pension' | 'vat_rate' | 'notes' | 'ttr' | 'ttr_uk_pct'
 >
 
 export const draftOf = (l: Draft): Draft => ({
   pre_qty: l.pre_qty, pre_rate_pence: l.pre_rate_pence, pre_x: l.pre_x, run_qty: l.run_qty, run_rate_pence: l.run_rate_pence,
   run_x: l.run_x, wages: l.wages, holiday: l.holiday, employer_ni: l.employer_ni, pension: l.pension, vat_rate: l.vat_rate, notes: l.notes,
+  ttr: l.ttr, ttr_uk_pct: l.ttr_uk_pct,
 })
 
 /** Small numeric field that allows blank (→ null when `nullable`). */
@@ -71,13 +72,15 @@ export function CostEditor({
   draft: Draft
   onChange: (patch: Partial<Draft>) => void
   settings: Omit<Settings, 'user_id'>
-  show: CostShow
+  show: CostShow & Partial<Pick<Show, 'ttr_enabled' | 'ttr_touring'>>
   autoFocus?: boolean
 }) {
   const b = lineBreakdown(draft, settings, show)
   const t = timeline(show)
   const vatNote = draft.vat_rate === 0 ? 'no VAT' : show.vat_registered ? 'ex VAT (reclaimed)' : `inc ${draft.vat_rate}% VAT`
   const w = draft.wages
+  // A blank X follows the rehearsal weeks, so the cost moves with the timeline.
+  const linked = draft.pre_x === null
 
   return (
     <div className="space-y-3">
@@ -90,20 +93,53 @@ export function CostEditor({
 
       <Section
         title="Pre-production"
-        hint={w ? `One-off · rehearsals (${t.rehearsalWeeks} wk${t.rehearsalWeeks === 1 ? '' : 's'})` : 'One-off cost'}
+        hint={linked ? `× rehearsal weeks (${fmtWeeks(t.rehearsalWeeks)}): moves with the timeline` : 'One-off cost'}
         total={b.pre.cost}
         qty={draft.pre_qty}
         rate={draft.pre_rate_pence}
         rateLabel={w ? 'Rate £/wk' : 'Rate'}
         x={draft.pre_x}
-        xLabel={w ? 'Weeks' : '×'}
-        xPlaceholder={w ? String(t.rehearsalWeeks) : '1'}
+        xLabel={linked ? 'Weeks ⟲' : w ? 'Weeks' : '×'}
+        xPlaceholder={fmtWeeks(t.rehearsalWeeks)}
         xNullable
         onQty={(pre_qty) => onChange({ pre_qty })}
         onRate={(pre_rate_pence) => onChange({ pre_rate_pence })}
         onX={(pre_x) => onChange({ pre_x })}
         autoFocus={autoFocus}
       />
+
+      <div className="-mt-1 flex flex-wrap gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => onChange({ pre_x: linked ? t.rehearsalWeeks : null })}
+          className={cx('h-9 rounded-full px-3 ring-1', linked ? 'bg-accent-soft text-accent ring-indigo-200' : 'bg-white text-zinc-500 ring-zinc-200')}
+        >
+          ⟲ {linked ? 'Follows rehearsal weeks' : 'Link to rehearsal weeks'}
+        </button>
+        {show.ttr_enabled !== false && (
+          <span className={cx('inline-flex h-9 items-center rounded-full ring-1', draft.ttr ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-white text-zinc-400 ring-zinc-200')}>
+            <button type="button" className="h-full pl-3 pr-2" onClick={() => onChange({ ttr: !draft.ttr })}>
+              {draft.ttr ? '✓ TTR' : 'No TTR'}
+            </button>
+            {draft.ttr && (
+              <label className="flex h-full items-center gap-1 border-l border-emerald-200 pr-3 pl-2">
+                UK
+                <input
+                  aria-label="UK share for TTR"
+                  inputMode="decimal"
+                  value={draft.ttr_uk_pct}
+                  onChange={(e) => Number.isFinite(Number(e.target.value)) && onChange({ ttr_uk_pct: Math.min(100, Math.max(0, Number(e.target.value))) })}
+                  className="num w-9 bg-transparent text-right outline-none"
+                />
+                %
+              </label>
+            )}
+          </span>
+        )}
+        {show.ttr_enabled !== false && draft.ttr && b.pre.cost > 0 && (
+          <span className="self-center text-[11px] text-zinc-400">≈ {formatGBP(pct(pct(b.pre.cost, draft.ttr_uk_pct), show.ttr_touring ? settings.ttr_touring_rate_pct : settings.ttr_rate_pct), true)} relief</span>
+        )}
+      </div>
 
       <Section
         title="Weekly running"

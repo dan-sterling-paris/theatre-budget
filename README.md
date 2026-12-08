@@ -11,7 +11,9 @@ A mobile-first theatre budgeting app. You build a show's budget by **swiping thr
    - Swipe right (**Budget it**) to enter its costs:
      - **Pre-production**: No × Rate × X, one-off.
      - **Weekly running**: No × Rate × X, per week.
-     - Wages lines add holiday pay, employer's NI and pension. Their pre-production X defaults to the rehearsal weeks.
+     - Wages lines add holiday pay, employer's NI and pension.
+     - Leave pre-production X blank (⟲ *Follows rehearsal weeks*) and the line scales with the timeline: fewer rehearsal weeks, lower salaries and room hire. Wages and rehearsal-room lines do this by default.
+     - **TTR** on each card: whether its pre-production cost counts towards Theatre Tax Relief, and the UK share.
    - Swipe left (**Not needed**) to skip it.
    - Swipe up (**Later**) to come back to it at the end.
    - **☰ Lines** lists every line with its account code. Tap one to budget it straight away, bring back lines marked not needed, or add new master-list lines.
@@ -25,6 +27,8 @@ A mobile-first theatre budgeting app. You build a show's budget by **swiping thr
    - **PDF**: a portrait summary, or a landscape version with full detail (Account | Department | Detail | Qty | Rate | X | Total for pre-production and weekly running).
 
 Capitalisation = pre-production + contingency + N weeks of running costs (default 2). Tech/preview and run weeks are paid at weekly running rates.
+
+**Theatre Tax Relief** (estimate): rate × min(UK core, 80% × core), where core is the qualifying pre-production spend. The rate is 40%, or 45% for touring; rates and cap are in Settings. Marketing, admin and finance lines are excluded by default. Per show you can switch the claim on or off, mark the production as touring, and choose whether TTR reduces the amount to recoup. It appears on the overview, the income page, and in the Excel (live formulas) and PDF exports.
 
 VAT is set per show. A VAT-registered show budgets ex VAT; an unregistered one budgets inc VAT. Ticket VAT is a separate switch in income setup.
 

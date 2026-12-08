@@ -1,6 +1,7 @@
 import { useOutletContext } from 'react-router-dom'
 import type { BreakEven, RunInputs, RunSummary } from '../../calc/income'
 import type { ShowTotals } from '../../calc/totals'
+import type { Ttr } from '../../calc/ttr'
 import type { BudgetLine, Expense, IncomeLine, Performance, Royalty, Settings, Show } from '../../lib/types'
 
 export interface ShowCtx {
@@ -12,6 +13,8 @@ export interface ShowCtx {
   incomeLines: IncomeLine[]
   settings: Omit<Settings, 'user_id'>
   totals: ShowTotals
+  /** Theatre Tax Relief estimate. */
+  ttr: Ttr
   runInputs: RunInputs
   /** Forecast: entered box office + projection for the rest. */
   run: RunSummary | null

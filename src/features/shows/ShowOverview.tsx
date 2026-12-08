@@ -6,7 +6,7 @@ import { formatGBP } from '../../lib/money'
 import { useShowCtx } from './context'
 
 export function ShowOverview() {
-  const { show, lines, totals, run, breakEven } = useShowCtx()
+  const { show, lines, totals, run, breakEven, ttr } = useShowCtx()
   const master = useMaster()
   const toDecide = lines.filter((l) => l.decision === 'pending' || l.decision === 'later').length
   const newLines = master.data ? missingMasterLines(master.data, lines).length : 0
@@ -32,6 +32,17 @@ export function ShowOverview() {
             <div className="num text-2xl font-semibold">{formatGBP(totals.weekly, true)}</div>
             <div className="text-[11px] text-zinc-400">× {totals.runningWeeks} weeks</div>
           </Card>
+          {ttr.enabled && (
+            <Link to="income" className="col-span-2 block">
+              <Card className="flex items-center justify-between py-3">
+                <div>
+                  <div className="text-xs text-zinc-500">Theatre Tax Relief (est.)</div>
+                  <div className="text-[11px] text-zinc-400">{ttr.rate}% of {formatGBP(ttr.qualifying, true)} qualifying{show.ttr_in_recoup ? ' · counted towards recoupment' : ''}</div>
+                </div>
+                <div className="num text-xl font-semibold text-emerald-700">{formatGBP(ttr.credit, true)}</div>
+              </Card>
+            </Link>
+          )}
         </div>
 
         {toDecide > 0 && (

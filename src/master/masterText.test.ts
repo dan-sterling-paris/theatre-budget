@@ -28,7 +28,7 @@ describe('parseMasterText', () => {
 })
 
 describe('diff + codes', () => {
-  const ex = (o: Partial<MasterLine>): MasterLine => ({ id: o.name!, department: 'Set', name: 'x', wages: false, default_vat_rate: 20, notes: null, sort_order: 0, active: true, ...o })
+  const ex = (o: Partial<MasterLine>): MasterLine => ({ id: o.name!, department: 'Set', name: 'x', wages: false, ttr: true, default_vat_rate: 20, notes: null, sort_order: 0, active: true, ...o })
   it('matches by department + name, archives the rest', () => {
     const d = diffMasterText([ex({ name: 'Build' }), ex({ name: 'Paint' })], parseMasterText('set, build\nSet, New').lines)
     expect(d.kept.map((k) => k.existing.id)).toEqual(['Build'])

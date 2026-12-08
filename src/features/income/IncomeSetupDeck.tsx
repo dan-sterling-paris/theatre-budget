@@ -53,7 +53,7 @@ export function IncomeSetupDeck() {
   const draftShow = { ...show, ...v }
   const t = timeline(draftShow)
   const planned = generatePerformances(v.perf_pattern, t.firstPerf, t.closing)
-  const inputs = { show: draftShow, royalties: roys, otherIncome: incs, preTotal: totals.preTotal, weeklyRunning: totals.weekly }
+  const inputs = { show: draftShow, royalties: roys, otherIncome: incs, preTotal: totals.preTotal, weeklyRunning: totals.weekly, ttrCredit: ctx.ttr.towardsRecoup }
   const week = weekAt(draftShow, v.sold_pct, roys, totals.weekly)
   const be = useMemo(() => (v.capacity && v.avg_ticket_pence ? breakEven(inputs) : null), [JSON.stringify(v), JSON.stringify(roys), JSON.stringify(incs), totals.preTotal, totals.weekly]) // eslint-disable-line react-hooks/exhaustive-deps
 

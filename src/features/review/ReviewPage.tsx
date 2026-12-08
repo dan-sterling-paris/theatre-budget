@@ -12,7 +12,7 @@ type Editing = { line: BudgetLine | null; draft: Draft; name: string; department
 type View = 'pre' | 'weekly' | 'total'
 
 export function ReviewPage() {
-  const { show, lines, totals } = useShowCtx()
+  const { show, lines, totals, ttr } = useShowCtx()
   const { hash } = useLocation()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [showSkipped, setShowSkipped] = useState(false)
@@ -69,6 +69,8 @@ export function ReviewPage() {
           <Row label="Pre-production total" value={totals.preTotal} strong />
           <Row label="Weekly running costs" value={totals.weekly} strong />
           <Row label={`Capitalisation (+ ${show.reserve_weeks} weeks running)`} value={totals.capitalisation} />
+          {ttr.enabled && <Row label={`Theatre Tax Relief (est. ${ttr.rate}%)`} value={-ttr.credit} />}
+          {ttr.enabled && <Row label="Capitalisation after TTR" value={totals.capitalisation - ttr.credit} strong />}
           <div className="flex justify-between border-t border-zinc-100 pt-2 text-base font-semibold"><span>Whole run ({totals.runningWeeks} running weeks)</span><span>{formatGBP(totals.total)}</span></div>
           <div className="text-xs text-zinc-400">{show.vat_registered ? 'Ex VAT' : 'Inc VAT'}</div>
         </Card>

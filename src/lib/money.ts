@@ -3,7 +3,8 @@ const gbpWhole = new Intl.NumberFormat('en-GB', { style: 'currency', currency: '
 
 /** Format integer pence as £1,234.56 (or £1,235 with whole=true). */
 export function formatGBP(pence: number, whole = false): string {
-  return (whole ? gbpWhole : gbp).format(pence / 100)
+  // -0 would print as "-£0".
+  return (whole ? gbpWhole : gbp).format((pence || 0) / 100)
 }
 
 /** Parse user input like "£1,234.5" or "1234" into integer pence. Returns null if not a number. */

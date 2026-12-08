@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Card, cx, ErrorNote, Header, Page, Spinner } from '../../components/ui'
-import { useMaster, useSaveMasterText, useSetMasterWages } from '../../lib/api'
+import { useMaster, useSaveMasterText, useSetMasterTtr, useSetMasterWages } from '../../lib/api'
 import { accountCodes, diffMasterText, masterToText, parseMasterText } from '../../master/masterText'
 
 const PLACEHOLDER = `Fees:
@@ -19,6 +19,7 @@ export function MasterListPage() {
   const master = useMaster()
   const save = useSaveMasterText()
   const setWages = useSetMasterWages()
+  const setTtr = useSetMasterTtr()
   const current = useMemo(() => masterToText(master.data ?? []), [master.data])
   const [text, setText] = useState('')
   const [mode, setMode] = useState<'edit' | 'view'>('edit')
@@ -98,12 +99,19 @@ export function MasterListPage() {
                       >
                         {l.wages ? 'Wages' : 'Cost'}
                       </button>
+                      <button
+                        onClick={() => setTtr.mutate({ id: l.id, ttr: !l.ttr })}
+                        className={cx('w-11 shrink-0 rounded-full py-1 text-[11px] ring-1', l.ttr ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'text-zinc-300 ring-zinc-200')}
+                        title="Counts towards Theatre Tax Relief by default"
+                      >
+                        {l.ttr ? 'TTR' : '–'}
+                      </button>
                     </div>
                   ))}
                 </Card>
               </section>
             ))}
-            <p className="px-1 text-xs text-zinc-400">Tap Wages/Cost to switch whether a line adds holiday pay, NI and pension by default.</p>
+            <p className="px-1 text-xs text-zinc-400">Tap Wages/Cost to switch whether a line adds holiday pay, NI and pension. Tap TTR to set whether it counts towards Theatre Tax Relief. These are the defaults for new shows.</p>
           </>
         )}
       </Page>

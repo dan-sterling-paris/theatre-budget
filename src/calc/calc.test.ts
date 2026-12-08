@@ -85,7 +85,7 @@ describe('line cost', () => {
   })
   it('wages: rehearsal weeks by default, on-costs on both sections', () => {
     const loaded = 60000 + 7242 + 8646 + 1800
-    const b = lineBreakdown(line({ wages: true, pre_qty: 2, pre_rate_pence: 60000, run_qty: 2, run_rate_pence: 60000, vat_rate: 0 }), S, SHOW)
+    const b = lineBreakdown(line({ wages: true, pre_x: null, pre_qty: 2, pre_rate_pence: 60000, run_qty: 2, run_rate_pence: 60000, vat_rate: 0 }), S, SHOW)
     expect(b.preX).toBe(4)
     expect(b.pre.cost).toBe(2 * 4 * loaded)
     expect(b.week.cost).toBe(2 * loaded)
@@ -111,5 +111,18 @@ describe('show totals', () => {
     expect(t.capitalisation).toBe(110000 + 100000)
     expect(t.actual).toBe(21000)
     expect(t.departments.find((d) => d.department === 'Set')!.remaining).toBe(80000)
+  })
+})
+
+describe('rehearsal-linked costs', () => {
+  it('a blank X follows the rehearsal weeks, so fewer weeks cost less', () => {
+    const room = line({ name: 'Rehearsal Room', pre_rate_pence: 50000, pre_x: null })
+    const fixed = line({ name: 'Set build', pre_rate_pence: 50000, pre_x: 1 })
+    const short = { ...SHOW, rehearsal_weeks: 3 }
+    expect(lineBreakdown(room, S, SHOW).pre.cost).toBe(200000)
+    expect(lineBreakdown(room, S, short).pre.cost).toBe(150000)
+    expect(lineBreakdown(fixed, S, short).pre.cost).toBe(50000)
+    const cast = line({ wages: true, pre_x: null, pre_rate_pence: 60000, vat_rate: 0 })
+    expect(lineBreakdown(cast, S, short).pre.cost).toBeLessThan(lineBreakdown(cast, S, SHOW).pre.cost)
   })
 })

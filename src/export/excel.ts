@@ -17,6 +17,7 @@ const A = {
   reserve: 'Assumptions!$B$14', cap: 'Assumptions!$B$16', ppw: 'Assumptions!$B$17', price: 'Assumptions!$B$18', sold: 'Assumptions!$B$19',
   tVat: 'Assumptions!$B$20', fee: 'Assumptions!$B$21', deal: 'Assumptions!$B$22', venue: 'Assumptions!$B$23', venueMin: 'Assumptions!$B$24',
   prodG: 'Assumptions!$B$25', gFee: 'Assumptions!$B$26', gPer: 'Assumptions!$B$27', coprod: 'Assumptions!$B$28',
+  ttrOn: 'Assumptions!$B$30', ttrTour: 'Assumptions!$B$31', ttrRate: 'Assumptions!$B$32', ttrTRate: 'Assumptions!$B$33', ttrCap: 'Assumptions!$B$34', ttrRecoup: 'Assumptions!$B$35',
 }
 
 const f = (formula: string, result?: number) => ({ formula, result })
@@ -100,12 +101,21 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   assumption(26, 'Guarantee fee £ (guarantee)', p2(show.guarantee_fee_pence), GBP)
   assumption(27, 'Guarantee per', show.guarantee_per, undefined, 'week / run')
   assumption(28, 'Your co-production share %', show.coprod_share_pct, PCT)
+  assumption(29, 'Theatre Tax Relief', null)
+  as.getCell('A29').font = bold
+  assumption(30, 'Claim TTR (1 = yes)', show.ttr_enabled ? 1 : 0)
+  assumption(31, 'Touring production (1 = yes)', show.ttr_touring ? 1 : 0)
+  assumption(32, 'Rate, non-touring %', settings.ttr_rate_pct, PCT)
+  assumption(33, 'Rate, touring %', settings.ttr_touring_rate_pct, PCT)
+  assumption(34, 'Cap: UK core as % of total core', settings.ttr_cap_pct, PCT)
+  assumption(35, 'TTR reduces the amount to recoup (1 = yes)', show.ttr_in_recoup ? 1 : 0, undefined, 'Estimate: assumes the loss is surrendered for a payable credit')
 
   // ---------- Pre-Production & Running Budget ----------
   budget.columns = [
     { width: 7 }, { width: 10 }, { width: 22 }, { width: 34 }, { width: 7 }, { width: 5 }, { width: 5 }, { width: 5 }, { width: 6 },
     { width: 6 }, { width: 11 }, { width: 6 }, { width: 13 }, { width: 6 }, { width: 11 }, { width: 6 }, { width: 13 }, { width: 13 },
     { width: 14 }, { width: 13 }, { width: 13 }, { width: 30 }, { width: 12, hidden: true }, { width: 12, hidden: true },
+    { width: 6 }, { width: 7 }, { width: 12, hidden: true }, { width: 12, hidden: true },
   ]
   budget.getCell('A1').value = 'PRE-PRODUCTION AND RUNNING BUDGET'
   budget.getCell('A1').font = { bold: true, size: 14 }
@@ -117,7 +127,7 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   budget.getCell('J6').value = 'PRE-PRODUCTION'
   budget.getCell('N6').value = 'RUNNING (WEEKLY)'
   budget.getRow(6).font = bold
-  head(budget, 7, ['Line', 'Account', 'Department', 'Detail', 'Wages', 'Hol', 'NI', 'Pen', 'VAT %', 'No', 'Rate', 'X', 'TOTAL', 'No', 'Rate', 'X', 'TOTAL / wk', 'Over run', 'Line total', 'Actual', 'Remaining', 'Notes', 'pre net', 'run net'])
+  head(budget, 7, ['Line', 'Account', 'Department', 'Detail', 'Wages', 'Hol', 'NI', 'Pen', 'VAT %', 'No', 'Rate', 'X', 'TOTAL', 'No', 'Rate', 'X', 'TOTAL / wk', 'Over run', 'Line total', 'Actual', 'Remaining', 'Notes', 'pre net', 'run net', 'TTR', 'UK %', 'TTR core', 'UK core'])
 
   let r = 8
   const subtotalRows: number[] = []
@@ -133,8 +143,8 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
         Number(deptCode), d.codes.line.get(l.id)!, dept, l.name, l.wages ? 1 : 0, l.holiday ? 1 : 0, l.employer_ni ? 1 : 0, l.pension ? 1 : 0, l.vat_rate,
         l.pre_qty, p2(l.pre_rate_pence), null, null, l.run_qty, p2(l.run_rate_pence), l.run_x,
       ]
-      // Pre X follows rehearsal weeks for wages lines unless set on the line.
-      row.getCell(12).value = l.pre_x !== null ? l.pre_x : l.wages ? f(A.reh, t.rehearsalWeeks) : 1
+      // A blank pre-production X follows the rehearsal weeks.
+      row.getCell(12).value = l.pre_x !== null ? l.pre_x : f(A.reh, t.rehearsalWeeks)
       row.getCell(23).value = f(netFormula(r, '$J', '$K', '$L'))
       row.getCell(24).value = f(netFormula(r, '$N', '$O', '$P'))
       row.getCell(13).value = f(withVat(`$W${r}`, r))
@@ -144,6 +154,11 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
       row.getCell(20).value = f(`SUMIF(Spend!$B:$B,$B${r},Spend!$H:$H)`)
       row.getCell(21).value = f(`$S${r}-$T${r}`)
       row.getCell(22).value = l.notes ?? ''
+      // Theatre Tax Relief: only pre-production counts as core expenditure.
+      row.getCell(25).value = l.ttr ? 1 : 0
+      row.getCell(26).value = Number(l.ttr_uk_pct)
+      row.getCell(27).value = f(`$M${r}*$Y${r}`)
+      row.getCell(28).value = f(pr(`$AA${r}`, `*$Z${r}/100`))
       r++
     }
     const end = r - 1
@@ -228,6 +243,25 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   top.getCell(`C${capRow + 2}`).value = 'WHOLE RUN'
   top.getCell(`D${capRow + 2}`).value = f(`D${preTot}+E${runTot}`)
   top.getCell(`C${capRow + 3}`).value = f(`"(pre-production + "&${A.running}&" running weeks)"`)
+  const T0 = capRow + 5
+  top.getCell(`B${T0}`).value = 'THEATRE TAX RELIEF (ESTIMATE)'
+  top.getCell(`B${T0}`).font = bold
+  const ttrRows: [string, string, string?][] = [
+    ['Core expenditure (qualifying pre-production)', `SUM(${B}!$AA:$AA)`],
+    ['UK core expenditure', `SUM(${B}!$AB:$AB)`],
+    ['Cap (share of core that can qualify)', pr(`D${T0 + 1}`, `*${A.ttrCap}/100`)],
+    ['Qualifying expenditure', `MIN(D${T0 + 2},D${T0 + 3})`],
+    ['Rate', `IF(${A.ttrTour}=1,${A.ttrTRate},${A.ttrRate})`, PCT],
+    ['Estimated TTR credit', `IF(${A.ttrOn}=1,${pr(`D${T0 + 4}`, `*D${T0 + 5}/100`)},0)`],
+    ['Capitalisation after TTR', `D${capRow}-D${T0 + 6}`],
+  ]
+  ttrRows.forEach(([label, formula, fmt], i) => {
+    top.getCell(`C${T0 + 1 + i}`).value = label
+    top.getCell(`D${T0 + 1 + i}`).value = f(formula)
+    top.getCell(`D${T0 + 1 + i}`).numFmt = fmt ?? GBP0
+  })
+  top.getRow(T0 + 6).font = bold
+  const ttrCreditRow = T0 + 6
   top.getRow(capRow).font = { bold: true, size: 12 }
   top.getRow(capRow + 2).font = bold
   for (let i = 5; i <= capRow + 2; i++) for (const c of ['D', 'E']) top.getCell(`${c}${i}`).numFmt = GBP0
@@ -255,8 +289,8 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   recoup.getCell('A2').value = 'SUBJECT TO CHANGE · full weeks at the performance pattern'
   recoup.getCell('A4').value = 'Pre-production total (incl. contingency)'
   recoup.getCell('B4').value = f(`'Top Sheet'!D${preTot}`)
-  recoup.getCell('A5').value = 'Less other income'
-  recoup.getCell('B5').value = f(`Income!B${incTotal}`)
+  recoup.getCell('A5').value = 'Less other income and TTR'
+  recoup.getCell('B5').value = f(`Income!B${incTotal}+IF(${A.ttrRecoup}=1,'Top Sheet'!D${ttrCreditRow},0)`)
   recoup.getCell('A6').value = 'To recoup'
   recoup.getCell('B6').value = f('B4-B5')
   recoup.getCell('A7').value = 'Weekly running costs'
@@ -350,12 +384,12 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   }
 
   // Keep a reference for tests and tools.
-  ;(wb as ExcelJS.Workbook & { _refs?: unknown })._refs = { preTot, runTot, capRow, totalRow, lineRows, R0, royTotRow, incTotal }
+  ;(wb as ExcelJS.Workbook & { _refs?: unknown })._refs = { preTot, runTot, capRow, totalRow, lineRows, R0, royTotRow, incTotal, ttrCreditRow }
   void totals
   return wb
 }
 
 export interface WorkbookRefs {
-  preTot: number; runTot: number; capRow: number; totalRow: number; lineRows: Map<string, number>; R0: number; royTotRow: number; incTotal: number
+  preTot: number; runTot: number; capRow: number; totalRow: number; lineRows: Map<string, number>; R0: number; royTotRow: number; incTotal: number; ttrCreditRow: number
 }
 export const refsOf = (wb: ExcelJS.Workbook) => (wb as ExcelJS.Workbook & { _refs: WorkbookRefs })._refs
