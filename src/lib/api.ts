@@ -6,7 +6,7 @@ import { supabase } from './supabase'
 import { timeline } from './timeline'
 import {
   DEFAULT_PATTERN, DEFAULT_SETTINGS,
-  type BudgetLine, type Expense, type IncomeLine, type MasterLine, type Performance, type Royalty, type Settings, type Show,
+  type BudgetLine, type ShareLink, type ShareSections, type Expense, type IncomeLine, type MasterLine, type Performance, type Royalty, type Settings, type Show,
 } from './types'
 
 type S = Omit<Settings, 'user_id'>
@@ -18,7 +18,7 @@ function must<T>(res: { data: T | null; error: { message: string } | null }): T 
 
 /** Postgres numerics arrive as strings; normalise the ones we do maths on. */
 const num = (v: unknown) => (v === null || v === undefined ? v : Number(v))
-function normShow(s: Show): Show {
+export function normShow(s: Show): Show {
   return {
     ...s,
     contingency_pct: Number(s.contingency_pct), rehearsal_weeks: Number(s.rehearsal_weeks), tech_weeks: Number(s.tech_weeks),
@@ -31,7 +31,7 @@ function normShow(s: Show): Show {
     ttr_enabled: s.ttr_enabled ?? true, ttr_touring: s.ttr_touring ?? false, ttr_in_recoup: s.ttr_in_recoup ?? true,
   }
 }
-function normLine(l: BudgetLine): BudgetLine {
+export function normLine(l: BudgetLine): BudgetLine {
   return {
     ...l,
     sort_order: Number(l.sort_order), pre_qty: Number(l.pre_qty), pre_rate_pence: Number(l.pre_rate_pence),
@@ -465,4 +465,36 @@ export function useSaveSettings() {
     mutationFn: async (s: S) => must(await supabase.from('tb_settings').upsert({ ...s, updated_at: new Date().toISOString() }).select().single()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }),
   })
+}
+
+// ---------- share links ----------
+
+export function useShareLinks(showId: string | undefined) {
+  return useQuery({
+    queryKey: ['shares', showId],
+    enabled: !!showId,
+    queryFn: async () => must(await supabase.from('tb_share_links').select('*').eq('show_id', showId!).order('created_at', { ascending: false })) as ShareLink[],
+  })
+}
+
+export function useCreateShareLink(showId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (l: { token: string; label: string; sections: ShareSections; hide_names: boolean }) =>
+      must(await supabase.from('tb_share_links').insert({ ...l, show_id: showId }).select().single()) as ShareLink,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['shares', showId] }),
+  })
+}
+
+export function useRevokeShareLink(showId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => must(await supabase.from('tb_share_links').update({ revoked_at: new Date().toISOString() }).eq('id', id)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['shares', showId] }),
+  })
+}
+
+/** Public: anyone with the token. Returns null if the link is unknown or turned off. */
+export async function fetchSharedBudget(token: string): Promise<unknown> {
+  return must(await supabase.rpc('tb_shared_budget', { p_token: token }))
 }

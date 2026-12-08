@@ -22,7 +22,8 @@ A mobile-first theatre budgeting app. You build a show's budget by **swiping thr
    - the % needed to recoup within the run;
    - a recoupment schedule from 100% down to 10% sold.
 6. **Track.** Tap **＋** for *Log spend* or *Box office* (tonight's figures). Forecasts switch from projection to actuals as figures are entered.
-7. **Export.**
+7. **Share.** More → Share creates a secret link to a live, read-only web page of the budget for people without a login: investors, co-producers or a GM. For each link you choose the sections (summary, line detail, income & recoupment, TTR, box office, spend) and whether to hide people's names. Links can be turned off at any time. Viewers only reach the data through a database function that returns what the link allows; notes, suppliers and the company list are never included.
+8. **Export.**
    - **Excel**, with live formulas: Top Sheet, Pre-Production & Running Budget, Recoupment Schedule, Box Office, Spend, Income, Assumptions.
    - **PDF**: a portrait summary, or a landscape version with full detail (Account | Department | Detail | Qty | Rate | X | Total for pre-production and weekly running).
 

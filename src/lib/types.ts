@@ -171,3 +171,24 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'user_id'> = {
 }
 
 export const DEFAULT_PATTERN: PerfPattern = { eve: [1, 2, 3, 4, 5, 6], mat: [4, 6], eve_time: '19:30', mat_time: '14:30' }
+
+export interface ShareSections {
+  summary: boolean
+  detail: boolean
+  income: boolean
+  ttr: boolean
+  boxoffice: boolean
+  spend: boolean
+}
+
+export interface ShareLink {
+  id: string
+  show_id: string
+  token: string
+  label: string
+  sections: ShareSections
+  hide_names: boolean
+  revoked_at: string | null
+  last_viewed_at: string | null
+  created_at: string
+}

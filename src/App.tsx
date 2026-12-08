@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Spinner } from './components/ui'
 import { SignIn } from './features/auth/SignIn'
 import { BoxOfficePage } from './features/boxoffice/BoxOfficePage'
@@ -14,6 +14,8 @@ import { IncomeSetupDeck } from './features/income/IncomeSetupDeck'
 import { MasterListPage } from './features/master/MasterListPage'
 import { ReviewPage } from './features/review/ReviewPage'
 import { SettingsPage } from './features/settings/SettingsPage'
+import { SharedBudgetPage } from './features/share/SharedBudgetPage'
+import { SharePage } from './features/share/SharePage'
 import { NewShowWizard } from './features/shows/NewShowWizard'
 import { ShowLayout } from './features/shows/ShowLayout'
 import { ShowOverview } from './features/shows/ShowOverview'
@@ -24,6 +26,7 @@ import { configured, supabase } from './lib/supabase'
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const qc = useQueryClient()
+  const { pathname } = useLocation()
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -33,6 +36,15 @@ export default function App() {
     })
     return () => data.subscription.unsubscribe()
   }, [qc])
+
+  // Share links are public: no login needed.
+  if (pathname.startsWith('/s/')) {
+    return (
+      <Routes>
+        <Route path="/s/:token" element={<SharedBudgetPage />} />
+      </Routes>
+    )
+  }
 
   if (!configured) {
     return <div className="p-6 text-sm">Missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY. Copy .env.example to .env.local.</div>
@@ -56,6 +68,7 @@ export default function App() {
         <Route path="income" element={<IncomePage />} />
         <Route path="income/setup" element={<IncomeSetupDeck />} />
         <Route path="export" element={<ExportPage />} />
+        <Route path="share" element={<SharePage />} />
         <Route path="settings" element={<ShowSettings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

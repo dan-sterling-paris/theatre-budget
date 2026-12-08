@@ -107,6 +107,7 @@ export function ShowLayout() {
             ['company', 'Company', 'One person per line'],
             ['spend', 'Spend', 'Everything logged'],
             ['export', 'Export', 'Excel and PDF'],
+            ['share', 'Share', 'Live read-only link, no login needed'],
             ['settings', 'Show settings', 'Timeline, VAT, contingency'],
           ].map(([to, label, hint]) => (
             <div key={to}>
