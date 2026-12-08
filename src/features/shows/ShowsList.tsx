@@ -27,7 +27,7 @@ export function ShowsList() {
         {master.data && masterCount === 0 && (
           <Link to="/master" className="block">
             <Card className="bg-amber-50 text-sm ring-amber-200">
-              <span className="font-medium">Start by uploading your master line list.</span> Every line becomes a card you swipe through when building a show's budget.
+              <span className="font-medium">Start by pasting in your master line list.</span> Just department and name. Every line becomes a card you swipe through when building a show's budget.
             </Card>
           </Link>
         )}

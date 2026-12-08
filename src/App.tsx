@@ -4,9 +4,13 @@ import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Spinner } from './components/ui'
 import { SignIn } from './features/auth/SignIn'
+import { BoxOfficePage } from './features/boxoffice/BoxOfficePage'
 import { BuildDeck } from './features/build/BuildDeck'
 import { CompanyPage } from './features/company/CompanyPage'
 import { SpendPage } from './features/expenses/SpendPage'
+import { ExportPage } from './features/export/ExportPage'
+import { IncomePage } from './features/income/IncomePage'
+import { IncomeSetupDeck } from './features/income/IncomeSetupDeck'
 import { MasterListPage } from './features/master/MasterListPage'
 import { ReviewPage } from './features/review/ReviewPage'
 import { SettingsPage } from './features/settings/SettingsPage'
@@ -48,6 +52,10 @@ export default function App() {
         <Route path="review" element={<ReviewPage />} />
         <Route path="spend" element={<SpendPage />} />
         <Route path="company" element={<CompanyPage />} />
+        <Route path="boxoffice" element={<BoxOfficePage />} />
+        <Route path="income" element={<IncomePage />} />
+        <Route path="income/setup" element={<IncomeSetupDeck />} />
+        <Route path="export" element={<ExportPage />} />
         <Route path="settings" element={<ShowSettings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,98 +1,141 @@
-import { lineBreakdown } from '../../calc/lineCost'
-import { Label, MoneyInput, NumberInput, Segmented, Stepper, TextInput, Toggle } from '../../components/ui'
+import { useEffect, useState } from 'react'
+import { lineBreakdown, type CostShow } from '../../calc/lineCost'
+import { cx, Label, MoneyInput, Segmented, Toggle } from '../../components/ui'
 import { formatGBP } from '../../lib/money'
-import type { BudgetLine, CalcType, Settings } from '../../lib/types'
+import { timeline } from '../../lib/timeline'
+import type { BudgetLine, Settings } from '../../lib/types'
 
 export type Draft = Pick<
   BudgetLine,
-  | 'calc_type' | 'qty' | 'unit_rate_pence' | 'weeks' | 'holiday' | 'employer_ni' | 'pension'
-  | 'per_diem_pence' | 'per_diem_days' | 'vat_rate' | 'unit' | 'notes'
+  | 'pre_qty' | 'pre_rate_pence' | 'pre_x' | 'run_qty' | 'run_rate_pence' | 'run_x'
+  | 'wages' | 'holiday' | 'employer_ni' | 'pension' | 'vat_rate' | 'notes'
 >
 
-export const draftOf = (l: BudgetLine): Draft => ({
-  calc_type: l.calc_type, qty: l.qty, unit_rate_pence: l.unit_rate_pence, weeks: l.weeks, holiday: l.holiday,
-  employer_ni: l.employer_ni, pension: l.pension, per_diem_pence: l.per_diem_pence, per_diem_days: l.per_diem_days,
-  vat_rate: l.vat_rate, unit: l.unit, notes: l.notes,
+export const draftOf = (l: Draft): Draft => ({
+  pre_qty: l.pre_qty, pre_rate_pence: l.pre_rate_pence, pre_x: l.pre_x, run_qty: l.run_qty, run_rate_pence: l.run_rate_pence,
+  run_x: l.run_x, wages: l.wages, holiday: l.holiday, employer_ni: l.employer_ni, pension: l.pension, vat_rate: l.vat_rate, notes: l.notes,
 })
 
-const CALC_OPTIONS: { value: CalcType; label: string }[] = [
-  { value: 'fixed', label: 'Lump sum' },
-  { value: 'qty_rate', label: 'Qty × rate' },
-  { value: 'people', label: 'People' },
-]
+/** Small numeric field that allows blank (→ null when `nullable`). */
+function Num({ value, onChange, placeholder, nullable, label }: { value: number | null; onChange: (n: number | null) => void; placeholder?: string; nullable?: boolean; label: string }) {
+  const [text, setText] = useState(value === null ? '' : String(value))
+  useEffect(() => {
+    const parsed = text === '' ? null : Number(text)
+    if (parsed !== value) setText(value === null ? '' : String(value))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+  return (
+    <input
+      aria-label={label}
+      inputMode="decimal"
+      placeholder={placeholder}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value)
+        if (e.target.value.trim() === '') onChange(nullable ? null : 0)
+        else if (Number.isFinite(Number(e.target.value))) onChange(Number(e.target.value))
+      }}
+      className="num h-12 w-full rounded-xl bg-white px-3 text-center ring-1 ring-zinc-200 outline-none placeholder:text-zinc-400 focus:ring-2 focus:ring-accent"
+    />
+  )
+}
+
+function Section({
+  title, hint, total, qty, rate, x, xLabel, xPlaceholder, xNullable, onQty, onRate, onX, rateLabel, autoFocus,
+}: {
+  title: string; hint: string; total: number
+  qty: number; rate: number; x: number | null; xLabel: string; xPlaceholder?: string; xNullable?: boolean
+  onQty: (n: number) => void; onRate: (p: number) => void; onX: (n: number | null) => void; rateLabel: string; autoFocus?: boolean
+}) {
+  return (
+    <div className="rounded-2xl bg-zinc-50 p-3 ring-1 ring-zinc-200">
+      <div className="mb-2 flex items-baseline justify-between">
+        <div>
+          <div className="text-sm font-semibold">{title}</div>
+          <div className="text-[11px] text-zinc-500">{hint}</div>
+        </div>
+        <div className={cx('num text-sm font-semibold', total ? 'text-zinc-900' : 'text-zinc-400')}>{formatGBP(total)}</div>
+      </div>
+      <div className="grid grid-cols-[1fr_2fr_1fr] gap-2">
+        <div><div className="mb-1 text-[11px] text-zinc-500">No.</div><Num label={`${title} number`} value={qty} onChange={(n) => onQty(n ?? 0)} /></div>
+        <div><div className="mb-1 text-[11px] text-zinc-500">{rateLabel}</div><MoneyInput autoFocus={autoFocus} value={rate} onChange={onRate} /></div>
+        <div><div className="mb-1 text-[11px] text-zinc-500">{xLabel}</div><Num label={`${title} ${xLabel}`} value={x} placeholder={xPlaceholder} nullable={xNullable} onChange={onX} /></div>
+      </div>
+    </div>
+  )
+}
 
 export function CostEditor({
-  draft, onChange, settings, vatRegistered, autoFocus,
+  draft, onChange, settings, show, autoFocus,
 }: {
   draft: Draft
   onChange: (patch: Partial<Draft>) => void
   settings: Omit<Settings, 'user_id'>
-  vatRegistered: boolean
+  show: CostShow
   autoFocus?: boolean
 }) {
-  const b = lineBreakdown(draft, settings, vatRegistered)
-  const vatNote = draft.vat_rate === 0 ? 'no VAT' : vatRegistered ? 'ex VAT (reclaimed)' : `inc ${draft.vat_rate}% VAT`
+  const b = lineBreakdown(draft, settings, show)
+  const t = timeline(show)
+  const vatNote = draft.vat_rate === 0 ? 'no VAT' : show.vat_registered ? 'ex VAT (reclaimed)' : `inc ${draft.vat_rate}% VAT`
+  const w = draft.wages
 
   return (
-    <div className="space-y-4">
-      <Segmented value={draft.calc_type} options={CALC_OPTIONS} onChange={(calc_type) => onChange({ calc_type, vat_rate: calc_type === 'people' ? 0 : draft.vat_rate || 20 })} />
+    <div className="space-y-3">
+      <Toggle
+        checked={w}
+        onChange={(wages) => onChange({ wages, vat_rate: wages ? 0 : draft.vat_rate || 20 })}
+        label="Wages"
+        hint={w ? `Adds holiday pay, employer's NI and pension · X = weeks` : 'Fees, purchases and hires'}
+      />
 
-      {draft.calc_type === 'fixed' && (
-        <div>
-          <Label hint="ex VAT">Amount</Label>
-          <MoneyInput autoFocus={autoFocus} value={draft.unit_rate_pence} onChange={(unit_rate_pence) => onChange({ unit_rate_pence })} />
+      <Section
+        title="Pre-production"
+        hint={w ? `One-off · rehearsals (${t.rehearsalWeeks} wk${t.rehearsalWeeks === 1 ? '' : 's'})` : 'One-off cost'}
+        total={b.pre.cost}
+        qty={draft.pre_qty}
+        rate={draft.pre_rate_pence}
+        rateLabel={w ? 'Rate £/wk' : 'Rate'}
+        x={draft.pre_x}
+        xLabel={w ? 'Weeks' : '×'}
+        xPlaceholder={w ? String(t.rehearsalWeeks) : '1'}
+        xNullable
+        onQty={(pre_qty) => onChange({ pre_qty })}
+        onRate={(pre_rate_pence) => onChange({ pre_rate_pence })}
+        onX={(pre_x) => onChange({ pre_x })}
+        autoFocus={autoFocus}
+      />
+
+      <Section
+        title="Weekly running"
+        hint={`Per week · × ${t.runningWeeks} running week${t.runningWeeks === 1 ? '' : 's'} = ${formatGBP(b.running, true)}`}
+        total={b.week.cost}
+        qty={draft.run_qty}
+        rate={draft.run_rate_pence}
+        rateLabel={w ? 'Rate £/wk' : 'Rate'}
+        x={draft.run_x}
+        xLabel="×"
+        onQty={(run_qty) => onChange({ run_qty })}
+        onRate={(run_rate_pence) => onChange({ run_rate_pence })}
+        onX={(run_x) => onChange({ run_x: run_x ?? 1 })}
+      />
+
+      {w && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          {([
+            ['holiday', `Holiday ${settings.holiday_pct}%`],
+            ['employer_ni', `NI ${settings.employer_ni_pct}%`],
+            ['pension', `Pension ${settings.pension_pct}%`],
+          ] as const).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onChange({ [k]: !draft[k] })}
+              className={cx('h-9 rounded-full px-3 ring-1', draft[k] ? 'bg-accent-soft text-accent ring-indigo-200' : 'bg-white text-zinc-400 ring-zinc-200 line-through')}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      )}
-
-      {draft.calc_type === 'qty_rate' && (
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Quantity</Label>
-            <Stepper value={draft.qty} onChange={(qty) => onChange({ qty })} />
-          </div>
-          <div>
-            <Label hint="ex VAT">Rate{draft.unit ? ` per ${draft.unit}` : ''}</Label>
-            <MoneyInput autoFocus={autoFocus} value={draft.unit_rate_pence} onChange={(unit_rate_pence) => onChange({ unit_rate_pence })} />
-          </div>
-          <div className="col-span-2">
-            <Label hint="optional">Unit</Label>
-            <TextInput placeholder="e.g. week, item, performance" value={draft.unit ?? ''} onChange={(e) => onChange({ unit: e.target.value || null })} />
-          </div>
-        </div>
-      )}
-
-      {draft.calc_type === 'people' && (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
-              <Label hint="per person">Weekly fee</Label>
-              <MoneyInput autoFocus={autoFocus} value={draft.unit_rate_pence} onChange={(unit_rate_pence) => onChange({ unit_rate_pence })} />
-            </div>
-            <div>
-              <Label>People</Label>
-              <Stepper value={draft.qty} min={1} onChange={(qty) => onChange({ qty })} />
-            </div>
-            <div>
-              <Label>Weeks</Label>
-              <Stepper value={draft.weeks} onChange={(weeks) => onChange({ weeks })} />
-            </div>
-          </div>
-          <div className="rounded-xl bg-zinc-50 px-3 ring-1 ring-zinc-200">
-            <Toggle checked={draft.holiday} onChange={(holiday) => onChange({ holiday })} label="Holiday pay" hint={`${settings.holiday_pct}% · ${formatGBP(b.weekly?.holiday ?? 0)}/wk`} />
-            <Toggle checked={draft.employer_ni} onChange={(employer_ni) => onChange({ employer_ni })} label="Employer's NI" hint={`${settings.employer_ni_pct}% over ${formatGBP(settings.ni_weekly_threshold_pence, true)}/wk · ${formatGBP(b.weekly?.employerNi ?? 0)}/wk`} />
-            <Toggle checked={draft.pension} onChange={(pension) => onChange({ pension })} label="Pension" hint={`${settings.pension_pct}% · ${formatGBP(b.weekly?.pension ?? 0)}/wk`} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label hint="per person">Per diem</Label>
-              <MoneyInput value={draft.per_diem_pence} onChange={(per_diem_pence) => onChange({ per_diem_pence })} />
-            </div>
-            <div>
-              <Label>Days</Label>
-              <NumberInput value={draft.per_diem_days} onChange={(per_diem_days) => onChange({ per_diem_days })} />
-            </div>
-          </div>
-        </>
       )}
 
       <details className="text-sm">
@@ -120,15 +163,10 @@ export function CostEditor({
 
       <div className="flex items-end justify-between rounded-xl bg-accent-soft px-4 py-3">
         <div className="text-xs text-zinc-600">
-          Line budget
+          Over the run
           <div className="text-[11px] text-zinc-400">{vatNote}</div>
-          {draft.calc_type === 'people' && b.weekly && (
-            <div className="text-[11px] text-zinc-400">
-              {formatGBP(b.weekly.total)}/wk loaded{b.perDiems ? ` + ${formatGBP(b.perDiems)} per diems` : ''}
-            </div>
-          )}
         </div>
-        <div className="num text-2xl font-semibold text-accent">{formatGBP(b.cost)}</div>
+        <div className="num text-2xl font-semibold text-accent">{formatGBP(b.total)}</div>
       </div>
     </div>
   )

@@ -1,51 +1,45 @@
 # Theatre Budget
 
-A mobile-first theatre budgeting app. You build a show's budget by **swiping through cards**, one budget line at a time, instead of filling in a spreadsheet.
+A mobile-first theatre budgeting app. You build a show's budget by **swiping through cards**, one line at a time, instead of filling in a spreadsheet. The budget follows the commercial layout, split into **pre-production** and **weekly running** costs, with capitalisation and a recoupment schedule.
 
 ## How it works
 
-1. **Master list.** Upload a CSV of every budget line you might ever need (Master list → Upload CSV). Uploading again **merges** changes or **replaces** the list. Lines missing from the new file are archived, not deleted.
-2. **New show.** A short swipeable wizard covers title, scale, venue, dates, VAT status, contingency and the company list.
-3. **Company list.** Type one person per line: `Cast: Tom Hale - Actor`. Each person becomes their own people-cost card in that department. A matching generic master line (e.g. `Cast › Actors`) is automatically marked "not needed", so it isn't counted twice.
+1. **Master list.** Paste your lines into Master list, one `Department, Name` per line, or a `Department:` heading with names under it. Account codes (4100, 4100.001…) are generated for you. Wages lines (cast, stage management, crew) are spotted automatically; tap to change. `examples/master-list.txt` is a ready-made list taken from the SSLD template.
+2. **New show.** A few swipeable questions, ending with a **timeline**: a start date, then weeks of rehearsals → tech & previews → run. The dates are worked out for you.
+3. **Company list.** One person per line, e.g. `Salaries: Tom Hale - Principal`. Each person gets their own card, and a matching generic line is marked "not needed" so nothing is counted twice.
 4. **Build.** Every line is a card:
-   - Swipe **right / Budget it** to enter its cost: a lump sum, quantity × rate, or people (weekly fee × weeks, plus holiday pay, employer's NI, pension and per diems).
-   - Swipe **left / Not needed** to skip it.
-   - Swipe **up / Later** to park it until the end.
-   - Undo is in the header. Progress saves as you go.
-5. **Track.** Tap **+** anywhere to log spend against a line. The overview shows remaining budget by department.
+   - Swipe right (**Budget it**) to enter its costs:
+     - **Pre-production**: No × Rate × X, one-off.
+     - **Weekly running**: No × Rate × X, per week.
+     - Wages lines add holiday pay, employer's NI and pension. Their pre-production X defaults to the rehearsal weeks.
+   - Swipe left (**Not needed**) to skip it.
+   - Swipe up (**Later**) to come back to it at the end.
+5. **Income.** A few more cards cover seats, average ticket price, the weekly performance pattern, VAT and box office charges, and the venue deal: box office split with a venue minimum and optional guarantee to you, straight hire, or a guarantee/fee. Then royalties, other income and co-production share. You get:
+   - weekly break-even;
+   - the % needed to recoup within the run;
+   - a recoupment schedule from 100% down to 10% sold.
+6. **Track.** Tap **＋** for *Log spend* or *Box office* (tonight's figures). Forecasts switch from projection to actuals as figures are entered.
+7. **Export.**
+   - **Excel**, with live formulas: Top Sheet, Pre-Production & Running Budget, Recoupment Schedule, Box Office, Spend, Income, Assumptions.
+   - **PDF**, as a summary or with full detail.
 
-VAT is set per show. A VAT-registered show budgets and tracks ex VAT; an unregistered show budgets and tracks inc VAT.
+Capitalisation = pre-production + contingency + N weeks of running costs (default 2). Tech/preview and run weeks are paid at weekly running rates.
 
-### Master list CSV columns
-
-| column | required | notes |
-|---|---|---|
-| `department` | ✓ | |
-| `name` | ✓ | |
-| `code` | | Used to match lines on re-upload; otherwise department + name is used. |
-| `calc_type` | | `fixed` (default), `qty_rate` or `people` |
-| `unit` | | e.g. `week`, `item` |
-| `vat_rate` | | Defaults to 20, or 0 for `people` |
-| `cashflow_phase` | | For the upcoming cash-flow view |
-| `notes` | | Shown on the card |
+VAT is set per show. A VAT-registered show budgets ex VAT; an unregistered one budgets inc VAT. Ticket VAT is a separate switch in income setup.
 
 ## Development
 
 ```bash
 npm install
 npm run dev      # uses .env.local (copy from .env.example)
-npm test         # calculation, CSV and company-list unit tests
+npm test         # calculations, income, master list, company list, and Excel formulas recalculated with HyperFormula
 npm run build
 ```
 
-Stack: Vite + React + TypeScript, Tailwind, `motion` for gestures, TanStack Query, Supabase (Postgres with Row Level Security and email auth). All tables are prefixed `tb_` and every row is scoped to the signed-in user. Migrations live in `supabase/migrations/`.
+Stack: Vite + React + TypeScript, Tailwind, `motion` for gestures, TanStack Query, Supabase (Postgres with Row Level Security and email auth), `exceljs` and `jspdf` (lazy-loaded for exports). All tables are prefixed `tb_` and scoped to the signed-in user. Migrations live in `supabase/migrations/`.
+
+The migration `…0300_preprod_running_income.sql` is additive. It keeps the previous version's columns, with a trigger mapping them across, so the live app keeps working until this version is deployed. The old columns (`calc_type`, `qty`, `unit_rate_pence`, `weeks`, `per_diem_*`) can be dropped after that.
 
 ### Deploy
 
-`.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`. In the repo settings, set Pages → Source to **GitHub Actions**. Also add the Pages URL to Supabase → Authentication → URL Configuration → Redirect URLs, so sign-in links return to the app.
-
-## Roadmap
-
-- Phase 2: performance schedule, box office, venue deal, royalties, break-even
-- Phase 3: cash flow, budget versions and scenario comparison, investor recoupment
-- Phase 4: dashboard charts, Excel export with formulas, PDF summary
+`.github/workflows/deploy.yml` publishes to GitHub Pages on every push to `main`.

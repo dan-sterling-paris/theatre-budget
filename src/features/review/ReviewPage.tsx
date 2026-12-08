@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { lineCost } from '../../calc/lineCost'
-import { Button, Card, Header, Label, Page, Sheet, TextInput, cx } from '../../components/ui'
+import { Button, Card, Header, Label, Page, Segmented, Sheet, TextInput } from '../../components/ui'
 import { blankLine, useDeleteLine, useInsertLine, useUpdateLine } from '../../lib/api'
 import { formatGBP } from '../../lib/money'
 import type { BudgetLine } from '../../lib/types'
@@ -9,13 +8,14 @@ import { CostEditor, draftOf, type Draft } from '../build/CostEditor'
 import { departmentsOf, useShowCtx } from '../shows/context'
 
 type Editing = { line: BudgetLine | null; draft: Draft; name: string; department: string }
+type View = 'pre' | 'weekly' | 'total'
 
 export function ReviewPage() {
-  const ctx = useShowCtx()
-  const { show, lines, totals, settings } = ctx
+  const { show, lines, totals } = useShowCtx()
   const { hash } = useLocation()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [showSkipped, setShowSkipped] = useState(false)
+  const [view, setView] = useState<View>('pre')
   const skipped = lines.filter((l) => l.decision === 'skip')
   const undecided = lines.filter((l) => l.decision === 'pending' || l.decision === 'later').length
 
@@ -24,31 +24,35 @@ export function ReviewPage() {
   }, [hash])
 
   const open = (line: BudgetLine) => setEditing({ line, draft: draftOf(line), name: line.name, department: line.department })
-  const openNew = (department: string) => {
-    const blank = { ...blankLine(show.current_version_id!, show, department, settings), id: '', decided_at: null }
-    setEditing({ line: null, draft: draftOf(blank), name: '', department })
-  }
+  const openNew = (department: string) => setEditing({ line: null, draft: draftOf(blankLine(show.current_version_id!, department)), name: '', department })
+  const pick = (x: { pre: number; weekly: number; budget: number }) => (view === 'pre' ? x.pre : view === 'weekly' ? x.weekly : x.budget)
 
   return (
     <>
       <Header title="Budget" sub={`${show.title}${undecided ? ` · ${undecided} still to decide` : ''}`} back=".." right={<Button variant="ghost" onClick={() => openNew('')}>+ Line</Button>} />
       <Page className="space-y-4">
+        <Segmented value={view} onChange={setView} options={[{ value: 'pre', label: 'Pre-production' }, { value: 'weekly', label: 'Weekly running' }, { value: 'total', label: 'Whole run' }]} />
+
         {totals.departments.map((d) => (
           <section key={d.department} id={d.department} className="scroll-mt-16">
             <div className="mb-2 flex items-baseline justify-between px-1">
               <h2 className="text-sm font-semibold text-zinc-700">{d.department}</h2>
-              <span className="num text-sm text-zinc-500">{formatGBP(d.budget, true)}</span>
+              <span className="num text-sm text-zinc-500">{formatGBP(pick(d), true)}</span>
             </div>
             <Card className="divide-y divide-zinc-100 p-0">
-              {d.lines.map(({ line, budget, actual, remaining }) => (
-                <button key={line.id} onClick={() => open(line)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-zinc-50">
+              {d.lines.map((lt) => (
+                <button key={lt.line.id} onClick={() => open(lt.line)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-zinc-50">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm">{line.name}</div>
-                    <div className="num text-xs text-zinc-400">
-                      {actual > 0 ? <>spent {formatGBP(actual, true)} · <span className={remaining < 0 ? 'text-red-600' : ''}>{formatGBP(remaining, true)} left</span></> : line.decision === 'skip' ? 'not budgeted' : 'nothing spent'}
+                    <div className="truncate text-sm">{lt.line.name}</div>
+                    <div className="num truncate text-xs text-zinc-400">
+                      {lt.line.decision !== 'include' ? 'not budgeted' : view === 'total'
+                        ? lt.actual > 0 ? <>spent {formatGBP(lt.actual, true)} · <span className={lt.remaining < 0 ? 'text-red-600' : ''}>{formatGBP(lt.remaining, true)} left</span></> : 'nothing spent'
+                        : view === 'pre'
+                          ? lt.pre ? `${lt.line.pre_qty} × ${formatGBP(lt.line.pre_rate_pence, true)} × ${lt.b.preX}${lt.line.wages ? ' wks + on-costs' : ''}` : '—'
+                          : lt.weekly ? `${lt.line.run_qty} × ${formatGBP(lt.line.run_rate_pence, true)}${lt.line.run_x !== 1 ? ` × ${lt.line.run_x}` : ''}${lt.line.wages ? ' + on-costs' : ''} per week` : '—'}
                     </div>
                   </div>
-                  <div className="num text-sm font-medium">{formatGBP(budget, true)}</div>
+                  <div className={`num text-sm font-medium ${pick(lt) ? '' : 'text-zinc-300'}`}>{formatGBP(pick(lt), true)}</div>
                 </button>
               ))}
               <button onClick={() => openNew(d.department)} className="w-full px-4 py-3 text-left text-sm text-accent">+ Add a line to {d.department}</button>
@@ -57,9 +61,12 @@ export function ReviewPage() {
         ))}
 
         <Card className="num space-y-1 text-sm">
-          <Row label="Subtotal" value={totals.subtotal} />
+          <Row label="Pre-production" value={totals.preSubtotal} />
           <Row label={`Contingency (${show.contingency_pct}%)`} value={totals.contingency} />
-          <div className="flex justify-between pt-2 text-base font-semibold"><span>Total</span><span>{formatGBP(totals.total)}</span></div>
+          <Row label="Pre-production total" value={totals.preTotal} strong />
+          <Row label="Weekly running costs" value={totals.weekly} strong />
+          <Row label={`Capitalisation (+ ${show.reserve_weeks} weeks running)`} value={totals.capitalisation} />
+          <div className="flex justify-between border-t border-zinc-100 pt-2 text-base font-semibold"><span>Whole run ({totals.runningWeeks} running weeks)</span><span>{formatGBP(totals.total)}</span></div>
           <div className="text-xs text-zinc-400">{show.vat_registered ? 'Ex VAT' : 'Inc VAT'}</div>
         </Card>
 
@@ -87,8 +94,8 @@ export function ReviewPage() {
   )
 }
 
-function Row({ label, value }: { label: string; value: number }) {
-  return <div className="flex justify-between text-zinc-600"><span>{label}</span><span>{formatGBP(value)}</span></div>
+function Row({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return <div className={`flex justify-between ${strong ? 'font-medium text-zinc-900' : 'text-zinc-600'}`}><span>{label}</span><span>{formatGBP(value)}</span></div>
 }
 
 function LineSheet({ editing, setEditing, departments }: { editing: Editing | null; setEditing: (e: Editing | null) => void; departments: string[] }) {
@@ -105,7 +112,7 @@ function LineSheet({ editing, setEditing, departments }: { editing: Editing | nu
 
   async function save(decision: BudgetLine['decision'] = 'include') {
     const patch = { ...draft, name: editing!.name.trim(), department: editing!.department.trim(), decision, skipped_by_company: false, decided_at: new Date().toISOString() }
-    if (isNew) await insert.mutateAsync({ ...blankLine(show.current_version_id!, show, patch.department, settings), ...patch })
+    if (isNew) await insert.mutateAsync({ ...blankLine(show.current_version_id!, patch.department), ...patch })
     else update.mutate({ id: line.id, patch })
     close()
   }
@@ -131,7 +138,7 @@ function LineSheet({ editing, setEditing, departments }: { editing: Editing | nu
             {line.skipped_by_company ? 'Not budgeted: a named person in the company list covers this.' : 'You marked this as not needed.'} Saving adds it back into the budget.
           </div>
         )}
-        <CostEditor draft={draft} onChange={(p) => setEditing({ ...editing, draft: { ...draft, ...p } })} settings={settings} vatRegistered={show.vat_registered} />
+        <CostEditor draft={draft} onChange={(p) => setEditing({ ...editing, draft: { ...draft, ...p } })} settings={settings} show={show} />
         <Button size="lg" className="w-full" disabled={!valid} onClick={() => save('include')}>
           {line?.decision === 'include' ? 'Save' : 'Add to budget'}
         </Button>
@@ -139,10 +146,10 @@ function LineSheet({ editing, setEditing, departments }: { editing: Editing | nu
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" className="flex-1" onClick={() => { close(); quickAdd(line.id) }}>Log spend</Button>
             {line.decision === 'include' && <Button variant="secondary" className="flex-1" onClick={() => save('skip')}>Not needed</Button>}
-            {line.source !== 'master' && line.source !== 'company' && (
+            {line.source === 'custom' && (
               <Button
                 variant="danger"
-                className={cx('flex-1')}
+                className="flex-1"
                 onClick={() => {
                   if (confirm(spent ? `Delete this line? ${spent} expense(s) will become unallocated.` : 'Delete this line?')) {
                     del.mutate(line.id)
@@ -154,9 +161,6 @@ function LineSheet({ editing, setEditing, departments }: { editing: Editing | nu
               </Button>
             )}
           </div>
-        )}
-        {line && line.decision === 'include' && (
-          <p className="text-center text-xs text-zinc-400">Currently {formatGBP(lineCost(line, settings, show.vat_registered))}</p>
         )}
       </div>
     </Sheet>

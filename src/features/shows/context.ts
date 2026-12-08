@@ -1,14 +1,23 @@
 import { useOutletContext } from 'react-router-dom'
+import type { BreakEven, RunInputs, RunSummary } from '../../calc/income'
 import type { ShowTotals } from '../../calc/totals'
-import type { BudgetLine, Expense, Settings, Show } from '../../lib/types'
+import type { BudgetLine, Expense, IncomeLine, Performance, Royalty, Settings, Show } from '../../lib/types'
 
 export interface ShowCtx {
   show: Show
   lines: BudgetLine[]
   expenses: Expense[]
+  performances: Performance[]
+  royalties: Royalty[]
+  incomeLines: IncomeLine[]
   settings: Omit<Settings, 'user_id'>
   totals: ShowTotals
+  runInputs: RunInputs
+  /** Forecast: entered box office + projection for the rest. */
+  run: RunSummary | null
+  breakEven: BreakEven | null
   quickAdd: (lineId?: string) => void
+  enterBoxOffice: (perfId?: string) => void
 }
 
 export const useShowCtx = () => useOutletContext<ShowCtx>()

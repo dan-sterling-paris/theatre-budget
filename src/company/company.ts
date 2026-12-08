@@ -59,16 +59,16 @@ function sameRole(part: string, lineName: string): boolean {
 }
 
 /** Find the generic master-sourced line in the same department that this person replaces. */
-export function matchGenericLine(m: Member, lines: Pick<BudgetLine, 'id' | 'department' | 'name' | 'calc_type' | 'source'>[]): string | null {
+export function matchGenericLine(m: Member, lines: Pick<BudgetLine, 'id' | 'department' | 'name' | 'wages' | 'source'>[]): string | null {
   const candidates = lines.filter((l) => l.source === 'master' && norm(l.department) === norm(m.department))
   const hits = candidates.filter((l) => m.parts.some((p) => sameRole(p, l.name)))
   if (!hits.length) return null
-  return (hits.find((l) => l.calc_type === 'people') ?? hits[0]).id
+  return (hits.find((l) => l.wages) ?? hits[0]).id
 }
 
 type SyncLine = Pick<
   BudgetLine,
-  'id' | 'department' | 'name' | 'calc_type' | 'source' | 'company_key' | 'skipped_by_company' | 'decision' | 'sort_order'
+  'id' | 'department' | 'name' | 'wages' | 'source' | 'company_key' | 'skipped_by_company' | 'decision' | 'sort_order'
 >
 
 export interface CompanyPlan {

@@ -1,0 +1,50 @@
+import { breakEven, incomeReady, recoupmentSchedule, runSummary, type BreakEven, type RecoupRow, type RunInputs, type RunSummary } from '../calc/income'
+import type { ShowTotals } from '../calc/totals'
+import { accountCodes } from '../master/masterText'
+import { timeline, type Timeline } from '../lib/timeline'
+import type { BudgetLine, Expense, IncomeLine, Performance, Royalty, Settings, Show } from '../lib/types'
+
+export interface ExportData {
+  show: Show
+  settings: Omit<Settings, 'user_id'>
+  t: Timeline
+  /** Budgeted lines in department order. */
+  lines: BudgetLine[]
+  totals: ShowTotals
+  expenses: Expense[]
+  performances: Performance[]
+  royalties: Royalty[]
+  incomeLines: IncomeLine[]
+  runInputs: RunInputs
+  run: RunSummary | null
+  breakEven: BreakEven | null
+  schedule: RecoupRow[]
+  codes: ReturnType<typeof accountCodes>
+  generated: string
+}
+
+export function exportData(ctx: {
+  show: Show; settings: Omit<Settings, 'user_id'>; lines: BudgetLine[]; totals: ShowTotals; expenses: Expense[]
+  performances: Performance[]; royalties: Royalty[]; incomeLines: IncomeLine[]; runInputs: RunInputs
+}): ExportData {
+  const lines = ctx.lines.filter((l) => l.decision === 'include')
+  const ready = incomeReady(ctx.show)
+  const run = ready ? runSummary(ctx.runInputs) : null
+  return {
+    show: ctx.show,
+    settings: ctx.settings,
+    t: timeline(ctx.show),
+    lines,
+    totals: ctx.totals,
+    expenses: ctx.expenses,
+    performances: ctx.performances,
+    royalties: ctx.royalties,
+    incomeLines: ctx.incomeLines,
+    runInputs: ctx.runInputs,
+    run,
+    breakEven: ready ? breakEven(ctx.runInputs) : null,
+    schedule: run ? recoupmentSchedule(ctx.runInputs, run.recoupable) : [],
+    codes: accountCodes(lines),
+    generated: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+  }
+}

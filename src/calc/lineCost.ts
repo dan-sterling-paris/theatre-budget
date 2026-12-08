@@ -1,44 +1,59 @@
+import { timeline, type TimelineShow } from '../lib/timeline'
 import type { BudgetLine } from '../lib/types'
 import { weeklyOnCosts, type OnCostSettings, type WeeklyOnCosts } from './oncosts'
 import { budgetBasis } from './vat'
 
 export type LineInputs = Pick<
   BudgetLine,
-  | 'calc_type' | 'qty' | 'unit_rate_pence' | 'weeks' | 'holiday' | 'employer_ni' | 'pension'
-  | 'per_diem_pence' | 'per_diem_days' | 'vat_rate'
+  | 'pre_qty' | 'pre_rate_pence' | 'pre_x' | 'run_qty' | 'run_rate_pence' | 'run_x'
+  | 'wages' | 'holiday' | 'employer_ni' | 'pension' | 'vat_rate'
 >
 
-export interface LineBreakdown {
-  /** Ex-VAT cost of the line. */
+export type CostShow = TimelineShow & { vat_registered: boolean }
+
+export interface SectionCost {
   net: number
-  /** Cost the show bears, after applying its VAT status. */
+  /** What the show bears after its VAT status. */
   cost: number
-  /** People lines only: per-person weekly on-costs. */
+  /** Wages lines: per-person weekly on-costs at this rate. */
   weekly?: WeeklyOnCosts
-  perDiems?: number
 }
 
-export function lineBreakdown(line: LineInputs, s: OnCostSettings, vatRegistered: boolean): LineBreakdown {
+export interface LineBreakdown {
+  preX: number
+  pre: SectionCost
+  /** Weekly running cost. */
+  week: SectionCost
+  runningWeeks: number
+  /** Weekly running × running weeks. */
+  running: number
+  /** Pre-production + running over the whole run. */
+  total: number
+}
+
+/** Pre-production X for a line: its own value, else rehearsal weeks for wages lines. */
+export function preX(line: Pick<BudgetLine, 'pre_x' | 'wages'>, show: TimelineShow): number {
+  if (line.pre_x !== null && line.pre_x !== undefined) return Number(line.pre_x)
+  return line.wages ? timeline(show).rehearsalWeeks : 1
+}
+
+function section(qty: number, rate: number, x: number, line: LineInputs, s: OnCostSettings, vatRegistered: boolean): SectionCost {
   let net: number
   let weekly: WeeklyOnCosts | undefined
-  let perDiems: number | undefined
-  switch (line.calc_type) {
-    case 'fixed':
-      net = line.unit_rate_pence
-      break
-    case 'qty_rate':
-      net = Math.round(line.qty * line.unit_rate_pence)
-      break
-    case 'people': {
-      weekly = weeklyOnCosts(line.unit_rate_pence, s, line)
-      perDiems = Math.round(line.qty * line.per_diem_pence * line.per_diem_days)
-      net = Math.round(line.qty * line.weeks * weekly.total) + perDiems
-      break
-    }
+  if (line.wages && rate > 0) {
+    weekly = weeklyOnCosts(rate, s, line)
+    net = Math.round(qty * x * weekly.total)
+  } else {
+    net = Math.round(qty * rate * x)
   }
-  return { net, cost: budgetBasis(net, line.vat_rate, vatRegistered), weekly, perDiems }
+  return { net, cost: budgetBasis(net, line.vat_rate, vatRegistered), weekly }
 }
 
-export function lineCost(line: LineInputs, s: OnCostSettings, vatRegistered: boolean): number {
-  return lineBreakdown(line, s, vatRegistered).cost
+export function lineBreakdown(line: LineInputs, s: OnCostSettings, show: CostShow): LineBreakdown {
+  const px = preX(line, show)
+  const pre = section(Number(line.pre_qty), Number(line.pre_rate_pence), px, line, s, show.vat_registered)
+  const week = section(Number(line.run_qty), Number(line.run_rate_pence), Number(line.run_x), line, s, show.vat_registered)
+  const runningWeeks = timeline(show).runningWeeks
+  const running = Math.round(week.cost * runningWeeks)
+  return { preX: px, pre, week, runningWeeks, running, total: pre.cost + running }
 }

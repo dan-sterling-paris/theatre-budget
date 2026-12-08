@@ -1,0 +1,250 @@
+# Master list from the SSLD budget template. Paste into Master list → Edit.
+Fees:
+Author
+Director expenses
+Director
+Associate Director
+Choreographer
+Assistant Choreographer
+Set & Costume Designer
+Assistant Set Designers
+Lighting Designer
+Assistant Lighting Designers
+Video Designer
+Sound Designer
+Associate video designer
+Assistant Sound Designers
+Costume Designer
+Costume Supervisor
+Wigs Supervisor
+Special Effects Designer
+Casting Director
+Fight Director
+Dialect/Voice Coach
+Class / Training
+Makeup Designer
+Musical Supervisor
+Dance Arranger
+Vocal Arranger
+Orchestrator
+Copyists
+Fixer
+Keyboard Programmer
+Tour Booker
+Prop Buyer
+Production Manager
+Production Carpenter
+Production Electrician
+Lighting Programmer
+Production Sound
+Production Video
+Creative Team Expenses
+Automation
+
+Physical Production:
+Set Adaptation
+Additional set/staging
+Additional set/paint
+Model Box
+Set Maintenance/Hires
+Video/Film/Projection
+Props & Furniture
+Costume & Wigs
+Hair & Make-up
+Costume & Wig Hires
+Understudy Costumes
+Costume Maintenance
+Lighting Prep & Purchases
+Lighting Hires
+Sound Prep & Purchases
+Sound Hires
+Special Effects Prep & Purchases
+Special Effect Hires
+Automation Prep & Purchases
+Automation Hires
+Musical Instrument Purchases
+Musical Instrument Hires
+Wardrobe Hires
+Consumables
+Fit-Up Purchases
+Fit-Up Hires
+Miscellaneous
+Haulage / Haulage
+Haulage / Local Transfers
+Haulage / Rehearsal room in & out
+Haulage / Customs & Carnet Costs
+Haulage / Crates & Hampers
+Haulage / Storage
+Haulage / Disposal
+
+Salaries:
+Cast / Principals
+Cast / Ensemble
+Cast / Understudies
+Cast / Other Loadings
+Musicians / Musical Director
+Musicians / Assistant Musical Director
+Musicians / Musicians
+Musicians / Rehearsal Musicians
+Company & Stage Managers / Company Manager
+Company & Stage Managers / Stage Manager
+Company & Stage Managers / Deputy Stage Manager
+Company & Stage Managers / Assistant Stage Manager
+Resident Director
+Resident Choreographer
+Technical Staff & Crew / LX 1
+Technical Staff & Crew / LX 2
+Technical Staff & Crew / Sound 1
+Technical Staff & Crew / Sound 2
+Wardrobe & Hair Staff / Wardrobe Supervisor
+Wardrobe & Hair Staff / Wardrobe Mistress/Master
+Wardrobe & Hair Staff / Wardrobe Deputy
+Wardrobe & Hair Staff / Wardrobe Assistant
+Wardrobe & Hair Staff / Dressers
+Wardrobe & Hair Staff / Wigs/Hair Supervisor
+Wardrobe & Hair Staff / Wigs Mistress/Master
+Wardrobe & Hair Staff / Wigs Deputy
+Wardrobe & Hair Staff / Wigs Assistants
+Wardrobe & Hair Staff / Make-up Artist
+Wardrobe & Hair Staff / Hairdressers
+Children-Related Staff / Children's Supervisor
+Children-Related Staff / Chaperones (Touring)
+Children-Related Staff / Chaperones (Local)
+Children-Related Staff / Tutors
+Other Staff / Physiotherapist
+Other Staff / Other
+Overtime / Cast Overtime
+Overtime / Musicians Overtime
+Overtime / Stage Management Overtime
+Overtime / Wardrobe & Wigs Overtime
+Overtime / Recast reserve
+
+Allowances:
+Per Diems UK
+Star Flights
+Star Accommodation
+Travel
+Travel - Cars
+Touring Allowance Cast
+Touring Allowance Children
+Touring Allowance Musicians
+Touring Allowance Co/SM
+Touring Allowance Show Crew
+Touring Allowance Other
+Company Accommodations
+
+Benefits:
+Bank Holiday Payments
+Holiday Pay Reserve
+Equity Pension Costs
+National Insurance
+
+Casting & Rehearsals:
+Casting Expenses / Audition Room
+Casting Expenses / Reader
+Casting Expenses / Audition expenses/hires
+Casting Expenses / Script, Copies, Bikes
+Casting Expenses / Misc
+Rehearsal expenses / Rehearsal Room
+Rehearsal expenses / Rehearsal Purchases
+Rehearsal expenses / Rehearsal Hires
+Rehearsal expenses / Rehearsal Builds
+Rehearsal expenses / Scripts and copying
+Rehearsal expenses / Misc
+
+Theatre:
+Theatre Rental
+Theatre Contra
+Theatre Get-in Costs
+Theatre Get-out Costs
+Show Crew
+Missed interval
+NI
+Holiday Pay
+Other Contra
+Security
+
+Press & Marketing:
+Advertising
+Advertising - Theatre Contra
+Outdoor Advertising
+Direct Mail
+Distribution
+Newspaper & Magazines
+Classified Advertising
+Radio Advertising
+TV Advertising
+Press Launch
+Printed Materials
+Ad Mechanicals
+Artwork
+EPK / B-Roll
+Photo Call & Prints
+Display Units
+Front of House Display
+Marketing / Marketing Rep Fees
+Marketing / Marketing Expenses
+Web & New Media
+Public Relations / Public Relations Fees
+Public Relations / Public Relations Expenses
+Promotions & Sponsorship / Promotions Fees
+Promotions & Sponsorship / Promotions Expenses
+Promotions & Sponsorship / Sponsorship Fees
+Promotions & Sponsorship / Give-Away Merchandise
+Group Sales
+Other / Agency fees
+Other / Agency Expense
+Other / Copyright/Trademark Fees
+Other / Miscellaneous
+Education
+Reserve for Post-Opening
+
+Sundry:
+Petty Cash/Expenses / Company Manager Expenses
+Petty Cash/Expenses / Stage Manager Expenses
+Local Transportation
+First Night Expenses / Gifts
+First Night Expenses / First night party
+First Night Expenses / Other
+Generic Production Supplies / Wardrobe Department
+Generic Production Supplies / Company Manager Office
+Generic Production Supplies / Backstage Amenities
+Cast mobile 'phones
+
+General & Administrative:
+Management Charges / Originating Producer/Mgt
+Management Charges / General Management Fee
+Management Charges / Artist Management
+Management Charges / Management expenses
+Office Charges / Producer's Office Charge
+Office Charges / General Manager's Office
+Office Charges / Phone, Fax & Couriers
+Other Fees / Legal Fees
+Other Fees / Accounting
+Other Fees / Payroll Service
+Other Fees / Audit Fees
+Other Fees / Security
+Other Fees / Foreign Artist Visa
+PRS/PPL
+Bank Charges
+SOLT Deposit
+Theatre Deposit
+Guarantees/Depositis
+Insurance / General Insurance
+Insurance / Equity Travel
+Insurance / Production
+Insurance / Star Non-Appearance
+Insurance / Cancellation
+Exec/Creative Travel & Entertain. / Travel - Flights
+Exec/Creative Travel & Entertain. / Travel - General
+Exec/Creative Travel & Entertain. / Per Diems
+Exec/Creative Travel & Entertain. / Accommodation
+Exec/Creative Travel & Entertain. / Subsistence
+Exec/Creative Travel & Entertain. / Hospitality - Cast & Company
+Exec/Creative Travel & Entertain. / Hospitality FOH
+Company Welfare / Medical
+Company Welfare / Physiotherapy
+Company Welfare / Water
+Company Welfare / Other
+Company Welfare / Originating Theatre Costs
+Company Welfare / Purchase of previous prod materials

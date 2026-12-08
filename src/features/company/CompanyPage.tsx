@@ -25,7 +25,7 @@ export function CompanyField({ value, onChange, rows = 10 }: { value: string; on
 }
 
 export function CompanyPage() {
-  const { show, lines, settings } = useShowCtx()
+  const { show, lines } = useShowCtx()
   const [text, setText] = useState(show.company_text)
   const save = useSaveCompany()
   useEffect(() => setText(show.company_text), [show.company_text])
@@ -66,7 +66,7 @@ export function CompanyPage() {
         )}
 
         <ErrorNote error={save.error} />
-        <Button size="lg" className="w-full" disabled={!dirty || save.isPending} onClick={() => save.mutate({ show, text, settings })}>
+        <Button size="lg" className="w-full" disabled={!dirty || save.isPending} onClick={() => save.mutate({ show, text })}>
           {save.isPending ? 'Saving…' : 'Save company list'}
         </Button>
         {!dirty && toBudget > 0 && (

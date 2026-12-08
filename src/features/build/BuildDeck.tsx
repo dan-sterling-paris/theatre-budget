@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { lineCost } from '../../calc/lineCost'
+import { lineBreakdown } from '../../calc/lineCost'
 import { Button, cx, Empty, Header, ProgressBar } from '../../components/ui'
 import { useUpdateLine } from '../../lib/api'
 import { formatGBP } from '../../lib/money'
@@ -12,7 +12,6 @@ import { CostEditor, draftOf, type Draft } from './CostEditor'
 type Dir = 'right' | 'left' | 'up'
 const THRESHOLD = 110
 const EXIT = { right: { x: 600, y: 0, rotate: 20 }, left: { x: -600, y: 0, rotate: -20 }, up: { x: 0, y: -700, rotate: 0 } }
-const CALC_LABEL = { fixed: 'Lump sum', qty_rate: 'Quantity × rate', people: 'People · weekly fee' }
 
 export function BuildDeck() {
   const { show, lines } = useShowCtx()
@@ -196,7 +195,7 @@ function SwipeCard({
     else if (offset.y < -THRESHOLD || velocity.y < -600) onSwipe('up')
   }
 
-  const existing = line.unit_rate_pence > 0 ? lineCost(line, settings, show.vat_registered) : 0
+  const existing = line.pre_rate_pence > 0 || line.run_rate_pence > 0 ? lineBreakdown(line, settings, show).total : 0
 
   return (
     <motion.div
@@ -229,7 +228,7 @@ function SwipeCard({
               <div className="text-lg font-semibold leading-tight">{line.name}</div>
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4">
-              <CostEditor draft={editing} onChange={(p) => onEdit({ ...editing, ...p })} settings={settings} vatRegistered={show.vat_registered} autoFocus />
+              <CostEditor draft={editing} onChange={(p) => onEdit({ ...editing, ...p })} settings={settings} show={show} autoFocus />
             </div>
             <div className="grid grid-cols-[auto_1fr] gap-2 border-t border-zinc-100 p-3">
               <Button variant="ghost" onClick={() => onEdit(null)}>Back</Button>
@@ -245,7 +244,7 @@ function SwipeCard({
             </div>
             <div>
               <h2 className="text-3xl font-semibold leading-tight tracking-tight">{line.name}</h2>
-              <p className="mt-2 text-sm text-zinc-500">{CALC_LABEL[line.calc_type]}{line.unit ? ` · per ${line.unit}` : ''}</p>
+              <p className="mt-2 text-sm text-zinc-500">{line.wages ? 'Wages · pre-production + weekly running' : 'Pre-production and/or weekly running'}</p>
               {line.notes && <p className="mt-4 text-sm text-zinc-600">{line.notes}</p>}
             </div>
             <div className="text-sm text-zinc-400">

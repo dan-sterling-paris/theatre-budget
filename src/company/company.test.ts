@@ -17,7 +17,7 @@ describe('parseCompany', () => {
 })
 
 const line = (o: Record<string, unknown>) => ({
-  id: 'x', department: 'Cast', name: 'Actors', calc_type: 'people' as const, source: 'master' as const,
+  id: 'x', department: 'Cast', name: 'Actors', wages: true, source: 'master' as const,
   company_key: null, skipped_by_company: false, decision: 'pending' as const, sort_order: 0, ...o,
 })
 
