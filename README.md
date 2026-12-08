@@ -5,7 +5,7 @@ A mobile-first theatre budgeting app. You build a show's budget by **swiping thr
 ## How it works
 
 1. **Master list.** Paste your lines into Master list, one `Department, Name` per line, or a `Department:` heading with names under it. Account codes (4100, 4100.001…) are generated for you. Wages lines (cast, stage management, crew) are spotted automatically; tap to change. `examples/master-list.txt` is a ready-made list taken from the SSLD template.
-2. **New show.** A few swipeable questions, ending with a **timeline**: a start date, then weeks of rehearsals → tech & previews → run. The dates are worked out for you.
+2. **New show.** A few swipeable questions, ending with a **timeline**: weeks of rehearsals → tech & previews → run, in half weeks. Set it from the start date, or work back from the closing date (last performance). The other dates are worked out for you.
 3. **Company list.** One person per line, e.g. `Salaries: Tom Hale - Principal`. Each person gets their own card, and a matching generic line is marked "not needed" so nothing is counted twice.
 4. **Build.** Every line is a card:
    - Swipe right (**Budget it**) to enter its costs:
@@ -14,6 +14,7 @@ A mobile-first theatre budgeting app. You build a show's budget by **swiping thr
      - Wages lines add holiday pay, employer's NI and pension. Their pre-production X defaults to the rehearsal weeks.
    - Swipe left (**Not needed**) to skip it.
    - Swipe up (**Later**) to come back to it at the end.
+   - **☰ Lines** lists every line with its account code. Tap one to budget it straight away, bring back lines marked not needed, or add new master-list lines.
 5. **Income.** A few more cards cover seats, average ticket price, the weekly performance pattern, VAT and box office charges, and the venue deal: box office split with a venue minimum and optional guarantee to you, straight hire, or a guarantee/fee. Then royalties, other income and co-production share. You get:
    - weekly break-even;
    - the % needed to recoup within the run;
@@ -21,7 +22,7 @@ A mobile-first theatre budgeting app. You build a show's budget by **swiping thr
 6. **Track.** Tap **＋** for *Log spend* or *Box office* (tonight's figures). Forecasts switch from projection to actuals as figures are entered.
 7. **Export.**
    - **Excel**, with live formulas: Top Sheet, Pre-Production & Running Budget, Recoupment Schedule, Box Office, Spend, Income, Assumptions.
-   - **PDF**, as a summary or with full detail.
+   - **PDF**: a portrait summary, or a landscape version with full detail (Account | Department | Detail | Qty | Rate | X | Total for pre-production and weekly running).
 
 Capitalisation = pre-production + contingency + N weeks of running costs (default 2). Tech/preview and run weeks are paid at weekly running rates.
 
