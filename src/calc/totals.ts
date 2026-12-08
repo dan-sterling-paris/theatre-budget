@@ -1,4 +1,4 @@
-import { pct } from '../lib/money'
+import { pct, rnd } from '../lib/money'
 import { timeline } from '../lib/timeline'
 import type { BudgetLine, Expense, Show } from '../lib/types'
 import { lineBreakdown, type CostShow, type LineBreakdown } from './lineCost'
@@ -69,7 +69,7 @@ export function showTotals(lines: BudgetLine[], expenses: Expense[], s: OnCostSe
   const runningWeeks = timeline(show).runningWeeks
   const running = sum((d) => d.lines.reduce((a, l) => a + (l.line.decision === 'include' ? l.b.running : 0), 0))
   const total = preTotal + running
-  const capitalisation = preTotal + Math.round(weekly * Number(show.reserve_weeks))
+  const capitalisation = preTotal + rnd(weekly * Number(show.reserve_weeks))
   const actual = sum((d) => d.actual) + unallocated
   return { departments, preSubtotal, contingency, preTotal, weekly, runningWeeks, running, total, capitalisation, actual, unallocated, remaining: total - actual }
 }

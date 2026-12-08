@@ -20,8 +20,8 @@ export function ShowSettings() {
   const dirty = JSON.stringify(v) !== JSON.stringify(show)
 
   function save() {
-    const { title, scale, venue, vat_registered, rehearsal_start, rehearsal_weeks, tech_weeks, run_weeks, contingency_pct, reserve_weeks } = v
-    update.mutate({ show, patch: { title: title.trim() || show.title, scale, venue, vat_registered, rehearsal_start, rehearsal_weeks, tech_weeks, run_weeks, contingency_pct, reserve_weeks } })
+    const { title, scale, venue, vat_registered, rehearsal_start, rehearsal_weeks, tech_weeks, run_weeks, timeline_anchor, closing, contingency_pct, reserve_weeks } = v
+    update.mutate({ show, patch: { title: title.trim() || show.title, scale, venue, vat_registered, rehearsal_start, rehearsal_weeks, tech_weeks, run_weeks, timeline_anchor, closing, contingency_pct, reserve_weeks } })
   }
 
   return (

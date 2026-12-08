@@ -32,7 +32,7 @@ function recalc(wb: ExcelJS.Workbook) {
 
 const SHOW: Show = {
   id: 's', title: 'Test Show', scale: 'Fringe', venue: 'The Venue', vat_registered: false,
-  rehearsal_start: '2027-01-04', rehearsal_weeks: 3, tech_weeks: 1, run_weeks: 4, first_perf: null, first_preview: null, closing: null,
+  rehearsal_start: '2027-01-04', rehearsal_weeks: 3.5, tech_weeks: 1, run_weeks: 4.5, first_perf: null, first_preview: null, closing: null, timeline_anchor: 'start',
   contingency_pct: 7.5, reserve_weeks: 2, status: 'active', current_version_id: 'v', company_text: '',
   capacity: 120, avg_ticket_pence: 2250, sold_pct: 65, ticket_vat: true, booking_fee_pct: 7, perf_pattern: DEFAULT_PATTERN,
   deal_type: 'split', venue_pct: 30, venue_min_pence: 60000, producer_guarantee_pence: 0, guarantee_fee_pence: 0, guarantee_per: 'week',

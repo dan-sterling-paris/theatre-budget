@@ -35,10 +35,31 @@ describe('vat', () => {
 describe('timeline', () => {
   it('derives blocks and dates from start + weeks', () => {
     const t = timeline(SHOW)
-    expect(t).toMatchObject({ techStart: '2027-02-01', firstPerf: '2027-02-04', runStart: '2027-02-08', closing: '2027-02-28', runningWeeks: 4, totalWeeks: 8 })
+    expect(t).toMatchObject({ techStart: '2027-02-01', firstPerf: '2027-02-04', runStart: '2027-02-08', closing: '2027-02-27', end: '2027-02-28', runningWeeks: 4, totalWeeks: 8 })
     expect(timeline({ ...SHOW, tech_weeks: 0 }).firstPerf).toBe('2027-02-01')
     expect(timeline({ ...SHOW, first_perf: '2027-02-03' }).firstPerf).toBe('2027-02-03')
     expect(timeline({ ...SHOW, rehearsal_start: null }).closing).toBeNull()
+  })
+  it('half weeks are 3 days', () => {
+    const t = timeline({ ...SHOW, rehearsal_weeks: 3.5, tech_weeks: 0.5, run_weeks: 4 })
+    // Rehearsals Mon 4 Jan – Wed 27 Jan, tech/previews Thu 28 – Sun 31, run from Mon 1 Feb.
+    expect(t).toMatchObject({ techStart: '2027-01-28', runStart: '2027-02-01', runningWeeks: 4.5, totalWeeks: 8 })
+    expect(t.firstPerf).toBe('2027-01-30') // Saturday
+    // Half-week rehearsals from a Monday put tech on a Thursday; previews start Sunday → moved to Monday.
+    expect(timeline({ ...SHOW, rehearsal_weeks: 3.5 }).firstPerf).toBe('2027-02-01')
+    expect(t.end).toBe('2027-02-28')
+  })
+  it('closing is the last performance day in the pattern', () => {
+    const pattern = { eve: [1, 2, 3, 4, 5, 6], mat: [6], eve_time: '', mat_time: '' }
+    expect(timeline({ ...SHOW, perf_pattern: pattern }).closing).toBe('2027-02-27') // Saturday
+  })
+  it('works back from a closing date', () => {
+    const t = timeline({ ...SHOW, rehearsal_start: null, timeline_anchor: 'closing', closing: '2027-02-27' })
+    expect(t.start).toBe('2027-01-04') // 8 weeks back from Sunday 28 Feb
+    expect(t.closing).toBe('2027-02-27')
+    const half = timeline({ ...SHOW, rehearsal_weeks: 3.5, rehearsal_start: null, timeline_anchor: 'closing', closing: '2027-02-27' })
+    expect(half.start).toBe('2027-01-08') // half a week shorter, so it starts 3 days later
+    expect(half.techStart).toBe('2027-02-01')
   })
 })
 

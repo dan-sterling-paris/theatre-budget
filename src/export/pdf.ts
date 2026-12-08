@@ -11,14 +11,16 @@ const g = (p: number) => formatGBP(p, true)
 /** Budget summary (and optionally full detail) as a PDF for investors, funders and boards. */
 export function buildPdf(d: ExportData, full: boolean): Blob {
   const { show, t, totals, run, breakEven } = d
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+  // The detailed version needs the width: landscape. The summary stays portrait.
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: full ? 'landscape' : 'portrait' })
   const W = doc.internal.pageSize.getWidth()
   const M = 40
   let y = M
 
   const lastY = () => (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY
+  const H = doc.internal.pageSize.getHeight()
   const heading = (text: string) => {
-    if (y > 740) { doc.addPage(); y = M }
+    if (y > H - 100) { doc.addPage(); y = M }
     doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(20)
     doc.text(text, M, y)
     y += 8
@@ -140,17 +142,63 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
     y = M
     doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(20).text('Budget detail', M, (y += 6))
     y += 20
+    // One landscape table: Account | Department | Detail, then Qty × Rate × X = Total for each section.
+    const rate = (p: number) => (p ? formatGBP(p, p % 100 === 0) : '')
+    const num = (n: number) => String(Math.round(n * 100) / 100)
+    const body: RowInput[] = []
+    const subtotal = { fontStyle: 'bold' as const, fillColor: [244, 244, 245] as [number, number, number] }
     for (const dt of totals.departments) {
-      heading(`${d.codes.dept.get(dt.department) ?? ''}  ${dt.department}`)
-      table(
-        ['Account', 'Line', 'Pre-production', 'Weekly', 'Over run', 'Actual', 'Remaining'],
-        dt.lines.map((l) => {
-          const preCalc = l.pre ? `${l.line.pre_qty} x ${g(l.line.pre_rate_pence)} x ${l.b.preX} = ${g(l.pre)}` : '-'
-          return [d.codes.line.get(l.line.id) ?? '', `${l.line.name}${l.line.wages ? ' (wages)' : ''}`, preCalc, l.weekly ? g(l.weekly) : '-', g(l.b.running), g(l.actual), g(l.remaining)]
-        }),
-        { right: [2, 3, 4, 5, 6], foot: [['', 'Sub-total', g(dt.pre), g(dt.weekly), g(dt.lines.reduce((a, l) => a + l.b.running, 0)), g(dt.actual), g(dt.remaining)]] },
-      )
+      for (const l of dt.lines) {
+        const ln = l.line
+        const on = ln.decision === 'include'
+        const hasPre = on && ln.pre_rate_pence > 0
+        const hasRun = on && ln.run_rate_pence > 0
+        body.push([
+          d.codes.line.get(ln.id) ?? '', dt.department, `${ln.name}${ln.wages ? ' *' : ''}${on ? '' : ' (not budgeted)'}`,
+          hasPre ? num(ln.pre_qty) : '', hasPre ? rate(ln.pre_rate_pence) : '', hasPre ? num(l.b.preX) : '', l.pre ? g(l.pre) : '',
+          hasRun ? num(ln.run_qty) : '', hasRun ? rate(ln.run_rate_pence) : '', hasRun ? num(ln.run_x) : '', l.weekly ? g(l.weekly) : '',
+          l.b.running && on ? g(l.b.running) : '', l.actual ? g(l.actual) : '', g(l.remaining),
+        ])
+      }
+      const run = dt.lines.reduce((a, l) => a + (l.line.decision === 'include' ? l.b.running : 0), 0)
+      body.push([
+        { content: d.codes.dept.get(dt.department) ?? '', styles: subtotal }, { content: `Sub-total ${dt.department}`, colSpan: 2, styles: subtotal },
+        { content: '', colSpan: 3, styles: subtotal }, { content: g(dt.pre), styles: subtotal },
+        { content: '', colSpan: 3, styles: subtotal }, { content: g(dt.weekly), styles: subtotal },
+        { content: g(run), styles: subtotal }, { content: g(dt.actual), styles: subtotal }, { content: g(dt.remaining), styles: subtotal },
+      ])
     }
+    const blank = (n: number) => ({ content: '', colSpan: n })
+    autoTable(doc, {
+      startY: y,
+      margin: { left: M, right: M, bottom: 36 },
+      theme: 'plain',
+      head: [
+        [blank(3), { content: 'PRE-PRODUCTION', colSpan: 4, styles: { halign: 'center' } }, { content: 'WEEKLY RUNNING', colSpan: 4, styles: { halign: 'center' } }, blank(3)],
+        ['Account', 'Department', 'Detail', 'Qty', 'Rate', 'X', 'Total', 'Qty', 'Rate', 'X', 'Total / wk', `Over ${totals.runningWeeks} wks`, 'Actual', 'Remaining'],
+      ],
+      body,
+      foot: [[
+        '', { content: 'TOTAL', colSpan: 2 }, blank(3), g(totals.preSubtotal), blank(3), g(totals.weekly), g(totals.running), g(totals.actual - totals.unallocated), g(totals.total - totals.contingency - (totals.actual - totals.unallocated)),
+      ]],
+      styles: { fontSize: 7.5, cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 }, textColor: 30, overflow: 'linebreak' },
+      headStyles: { fontStyle: 'bold', textColor: MUTED, fontSize: 7, lineWidth: { bottom: 0.5 }, lineColor: 200 },
+      footStyles: { fontStyle: 'bold', textColor: 20, lineWidth: { top: 0.75 }, lineColor: 80 },
+      columnStyles: {
+        0: { cellWidth: 44 }, 1: { cellWidth: 92 }, 2: { cellWidth: 'auto' },
+        3: { cellWidth: 28, halign: 'right' }, 4: { cellWidth: 48, halign: 'right' }, 5: { cellWidth: 24, halign: 'right' }, 6: { cellWidth: 52, halign: 'right' },
+        7: { cellWidth: 28, halign: 'right' }, 8: { cellWidth: 48, halign: 'right' }, 9: { cellWidth: 24, halign: 'right' }, 10: { cellWidth: 52, halign: 'right' },
+        11: { cellWidth: 58, halign: 'right' }, 12: { cellWidth: 50, halign: 'right' }, 13: { cellWidth: 56, halign: 'right' },
+      },
+      didParseCell: (h) => {
+        if (h.section !== 'body' && h.column.index >= 3 && h.row.index === (h.section === 'head' ? 1 : 0)) h.cell.styles.halign = 'right'
+        if (h.section === 'body' && [6, 10].includes(h.column.index)) h.cell.styles.fontStyle = 'bold'
+      },
+    })
+    y = lastY() + 12
+    doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...MUTED)
+    doc.text(`* Wages: the rate is the weekly fee; totals add holiday pay ${d.settings.holiday_pct}%, employer's NI ${d.settings.employer_ni_pct}% and pension ${d.settings.pension_pct}%. Pre-production totals exclude ${show.contingency_pct}% contingency (${g(totals.contingency)}).`, M, y)
+    y += 26
     if (d.expenses.length) {
       heading('Spend')
       const byId = new Map(d.lines.map((l) => [l.id, l]))

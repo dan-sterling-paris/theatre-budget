@@ -5,7 +5,8 @@ import { StepDeck } from '../../components/StepDeck'
 import { TimelineEditor } from '../../components/Timeline'
 import { Chips, cx, ErrorNote, NumberInput, TextInput } from '../../components/ui'
 import { useCreateShow, useMaster, type ShowInput } from '../../lib/api'
-import { timeline } from '../../lib/timeline'
+import { shortDate } from '../../lib/dates'
+import { fmtWeeks, timeline } from '../../lib/timeline'
 import { CompanyField } from '../company/CompanyPage'
 
 export const SCALES = ['Fringe', 'Small-scale', 'Mid-scale', 'Touring', 'West End', 'Amateur', 'Schools']
@@ -16,6 +17,7 @@ export function NewShowWizard() {
   const create = useCreateShow()
   const [v, setV] = useState<ShowInput>({
     title: '', scale: null, venue: null, vat_registered: true, rehearsal_start: null, rehearsal_weeks: 4, tech_weeks: 1, run_weeks: 3,
+    timeline_anchor: 'start', closing: null,
     contingency_pct: 10, company_text: '',
   })
   const set = (p: Partial<ShowInput>) => setV((o) => ({ ...o, ...p }))
@@ -46,7 +48,7 @@ export function NewShowWizard() {
         { title: 'Where is it?', sub: 'Venue, or "Tour" for a tour.', blank: !v.venue, body: <TextInput placeholder="Venue" value={v.venue ?? ''} onChange={(e) => set({ venue: e.target.value || null })} /> },
         {
           title: 'Timeline',
-          sub: 'A start date and how many weeks in each block. The dates follow.',
+          sub: 'Weeks in each block, from a start date or back from a closing date. The other dates follow.',
           body: <TimelineEditor value={v} onChange={set} />,
         },
         {
@@ -89,7 +91,8 @@ export function NewShowWizard() {
               <Summary k="Show" v={v.title} />
               <Summary k="Scale" v={v.scale ?? '–'} />
               <Summary k="Venue" v={v.venue ?? '–'} />
-              <Summary k="Timeline" v={`${v.rehearsal_weeks} rehearsal + ${v.tech_weeks} tech + ${v.run_weeks} run = ${t.totalWeeks} weeks`} />
+              <Summary k="Timeline" v={`${fmtWeeks(v.rehearsal_weeks)} rehearsal + ${fmtWeeks(v.tech_weeks)} tech + ${fmtWeeks(v.run_weeks)} run = ${fmtWeeks(t.totalWeeks)} weeks`} />
+              {t.start && <Summary k="Dates" v={`${shortDate(t.start)} – ${shortDate(t.closing)}`} />}
               <Summary k="VAT" v={v.vat_registered ? 'Registered (ex VAT)' : 'Not registered (inc VAT)'} />
               <Summary k="Contingency" v={`${v.contingency_pct}%`} />
               <Summary k="Cards to go through" v={`${masterCount} from master list${people ? ` + ${people} people` : ''}`} />

@@ -20,6 +20,8 @@ const A = {
 }
 
 const f = (formula: string, result?: number) => ({ formula, result })
+/** Round in whole pence exactly as the app does: ROUND(ROUND(x*100)·op)/100. */
+const pr = (expr: string, op: string) => `ROUND(ROUND((${expr})*100,0)${op},0)/100`
 const bold = { bold: true }
 const head = (ws: ExcelJS.Worksheet, row: number, values: (string | null)[]) => {
   const r = ws.getRow(row)
@@ -34,12 +36,12 @@ const head = (ws: ExcelJS.Worksheet, row: number, values: (string | null)[]) => 
  */
 function netFormula(r: number, qty: string, rate: string, x: string) {
   const R = `${rate}${r}`
-  const hol = `ROUND(${R}*${A.hol}/100,2)*$F${r}`
-  const ni = `$G${r}*ROUND(MAX(0,${R}+${hol}-${A.thr})*${A.ni}/100,2)`
-  const pen = `ROUND(${R}*${A.pen}/100,2)*$H${r}`
-  return `IF(AND($E${r}=1,${R}>0),ROUND(${qty}${r}*${x}${r}*(${R}+${hol}+${ni}+${pen}),2),ROUND(${qty}${r}*${R}*${x}${r},2))`
+  const hol = `${pr(R, `*${A.hol}/100`)}*$F${r}`
+  const ni = `$G${r}*${pr(`MAX(0,${R}+${hol}-${A.thr})`, `*${A.ni}/100`)}`
+  const pen = `${pr(R, `*${A.pen}/100`)}*$H${r}`
+  return `IF(AND($E${r}=1,${R}>0),ROUND(${qty}${r}*${x}${r}*ROUND((${R}+${hol}+${ni}+${pen})*100,0),0)/100,ROUND(${qty}${r}*ROUND(${R}*100,0)*${x}${r},0)/100)`
 }
-const withVat = (net: string, r: number) => `${net}+IF(${A.vatReg}=1,0,ROUND(${net}*$I${r}/100,2))`
+const withVat = (net: string, r: number) => `${net}+IF(${A.vatReg}=1,0,${pr(net, `*$I${r}/100`)})`
 
 export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   const { show, settings, t, totals } = d
@@ -115,7 +117,7 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   budget.getCell('J6').value = 'PRE-PRODUCTION'
   budget.getCell('N6').value = 'RUNNING (WEEKLY)'
   budget.getRow(6).font = bold
-  head(budget, 7, ['Line', 'Account', 'Department', 'Description', 'Wages', 'Hol', 'NI', 'Pen', 'VAT %', 'No', 'Rate', 'X', 'TOTAL', 'No', 'Rate', 'X', 'TOTAL / wk', 'Over run', 'Line total', 'Actual', 'Remaining', 'Notes', 'pre net', 'run net'])
+  head(budget, 7, ['Line', 'Account', 'Department', 'Detail', 'Wages', 'Hol', 'NI', 'Pen', 'VAT %', 'No', 'Rate', 'X', 'TOTAL', 'No', 'Rate', 'X', 'TOTAL / wk', 'Over run', 'Line total', 'Actual', 'Remaining', 'Notes', 'pre net', 'run net'])
 
   let r = 8
   const subtotalRows: number[] = []
@@ -137,7 +139,7 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
       row.getCell(24).value = f(netFormula(r, '$N', '$O', '$P'))
       row.getCell(13).value = f(withVat(`$W${r}`, r))
       row.getCell(17).value = f(withVat(`$X${r}`, r))
-      row.getCell(18).value = f(`ROUND($Q${r}*${A.running},2)`)
+      row.getCell(18).value = f(pr(`$Q${r}`, `*${A.running}`))
       row.getCell(19).value = f(`$M${r}+$R${r}`)
       row.getCell(20).value = f(`SUMIF(Spend!$B:$B,$B${r},Spend!$H:$H)`)
       row.getCell(21).value = f(`$S${r}-$T${r}`)
@@ -194,7 +196,7 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   top.getCell(`C${preSub}`).value = 'SUB-TOTAL'
   top.getCell(`D${preSub}`).value = f(depts.length ? `SUM(D${preStart}:D${preSub - 1})` : '0')
   top.getCell(`C${preSub + 1}`).value = 'CONTINGENCY'
-  top.getCell(`D${preSub + 1}`).value = f(`ROUND(D${preSub}*${A.cont}/100,2)`)
+  top.getCell(`D${preSub + 1}`).value = f(pr(`D${preSub}`, `*${A.cont}/100`))
   const preTot = preSub + 2
   top.getCell(`C${preTot}`).value = 'PRE-PRODUCTION TOTAL'
   top.getCell(`D${preTot}`).value = f(`D${preSub}+D${preSub + 1}`)
@@ -221,7 +223,7 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   top.getRow(runTot).font = bold
   const capRow = runTot + 2
   top.getCell(`C${capRow}`).value = 'CAPITALISATION'
-  top.getCell(`D${capRow}`).value = f(`D${preTot}+ROUND(D${runTot}*${A.reserve},2)`)
+  top.getCell(`D${capRow}`).value = f(`D${preTot}+${pr(`D${runTot}`, `*${A.reserve}`)}`)
   top.getCell(`C${capRow + 1}`).value = f(`"(includes "&${A.reserve}&" weeks running costs)"`)
   top.getCell(`C${capRow + 2}`).value = 'WHOLE RUN'
   top.getCell(`D${capRow + 2}`).value = f(`D${preTot}+E${runTot}`)
@@ -285,25 +287,25 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   label(royTotRow + 2, 'Total weekly profit/loss £', true)
   label(royTotRow + 3, 'Weeks to recoupment')
   label(royTotRow + 4, 'Profit/loss over the run', true)
-  const gWeekly = `IF(${A.gPer}="week",${A.gFee},ROUND(${A.gFee}/MAX(${A.running},1),2))`
+  const gWeekly = `IF(${A.gPer}="week",${A.gFee},${pr(A.gFee, `/MAX(${A.running},1)`)})`
   pcts.forEach((pct, i) => {
     const c = cols[i]
     const cell = (row: number) => `${c}${row}`
     recoup.getCell(cell(R0)).value = pct
     recoup.getCell(cell(R0)).numFmt = '0"%"'
-    recoup.getCell(cell(R0 + 1)).value = f(`ROUND(${A.cap}*${A.price}*${c}${R0}/100,2)*${A.ppw}`)
-    recoup.getCell(cell(R0 + 2)).value = f(`IF(${A.tVat}=1,ROUND(${c}${R0 + 1}/1.2,2),${c}${R0 + 1})`)
-    recoup.getCell(cell(R0 + 3)).value = f(`ROUND(${c}${R0 + 2}*${A.fee}/100,2)`)
-    recoup.getCell(cell(R0 + 4)).value = f(`IF(${A.deal}="split",MAX(ROUND(${c}${R0 + 2}*${A.venue}/100,2),${A.venueMin}),IF(${A.deal}="guarantee",${c}${R0 + 2}-${c}${R0 + 3}-${gWeekly},0))`)
+    recoup.getCell(cell(R0 + 1)).value = f(`ROUND(${A.cap}*ROUND(${A.price}*100,0)*${c}${R0}/100,0)/100*${A.ppw}`)
+    recoup.getCell(cell(R0 + 2)).value = f(`IF(${A.tVat}=1,${pr(`${c}${R0 + 1}`, '/1.2')},${c}${R0 + 1})`)
+    recoup.getCell(cell(R0 + 3)).value = f(pr(`${c}${R0 + 2}`, `*${A.fee}/100`))
+    recoup.getCell(cell(R0 + 4)).value = f(`IF(${A.deal}="split",MAX(${pr(`${c}${R0 + 2}`, `*${A.venue}/100`)},${A.venueMin}),IF(${A.deal}="guarantee",${c}${R0 + 2}-${c}${R0 + 3}-${gWeekly},0))`)
     recoup.getCell(cell(R0 + 5)).value = f(`IF(${A.deal}="split",MAX(${c}${R0 + 2}-${c}${R0 + 4}-${c}${R0 + 3},${A.prodG}),IF(${A.deal}="hire",${c}${R0 + 2}-${c}${R0 + 3},${gWeekly}))`)
     d.royalties.forEach((ry, j) => {
-      recoup.getCell(cell(royRow0 + j)).value = f(`ROUND(${ry.base === 'gbor' ? `${c}${R0 + 1}` : `${c}${R0 + 2}`}*Income!$B$${royStart + 1 + j}/100,2)`)
+      recoup.getCell(cell(royRow0 + j)).value = f(pr(ry.base === 'gbor' ? `${c}${R0 + 1}` : `${c}${R0 + 2}`, `*Income!$B$${royStart + 1 + j}/100`))
     })
     recoup.getCell(cell(royTotRow)).value = f(d.royalties.length ? `SUM(${c}${royRow0}:${c}${royTotRow - 1})` : '0')
     recoup.getCell(cell(royTotRow + 1)).value = f('$B$7')
     recoup.getCell(cell(royTotRow + 2)).value = f(`${c}${R0 + 5}-${c}${royTotRow}-${c}${royTotRow + 1}`)
     recoup.getCell(cell(royTotRow + 3)).value = f(`IF($B$6<=0,0,IF(${c}${royTotRow + 2}>0,ROUNDUP($B$6/${c}${royTotRow + 2}*4,0)/4,"—"))`)
-    recoup.getCell(cell(royTotRow + 4)).value = f(`ROUND(${c}${royTotRow + 2}*$B$8,2)-$B$6`)
+    recoup.getCell(cell(royTotRow + 4)).value = f(`${pr(`${c}${royTotRow + 2}`, '*$B$8')}-$B$6`)
     for (let row = R0 + 1; row <= royTotRow + 4; row++) if (row !== royTotRow + 3) recoup.getCell(cell(row)).numFmt = GBP0
   })
   const beRow = royTotRow + 6
@@ -335,7 +337,7 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
     const rr = i + 2
     row.values = [p.perf_date, p.kind === 'mat' ? 'Matinée' : 'Evening', null, p.entered ? p.sold : null, p.entered ? p.comps : null, p.entered ? p2(p.gross_pence) : null, p.entered ? 'Y' : 'N']
     row.getCell(3).value = p.capacity ?? f(A.cap, show.capacity)
-    row.getCell(8).value = f(`ROUND(C${rr}*${A.price}*${A.sold}/100,2)`)
+    row.getCell(8).value = f(`ROUND(C${rr}*ROUND(${A.price}*100,0)*${A.sold}/100,0)/100`)
     row.getCell(9).value = f(`IF(G${rr}="Y",F${rr},H${rr})`)
     for (const c of [6, 8, 9]) row.getCell(c).numFmt = GBP
   })

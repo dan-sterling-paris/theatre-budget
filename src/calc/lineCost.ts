@@ -1,4 +1,5 @@
 import { timeline, type TimelineShow } from '../lib/timeline'
+import { rnd } from '../lib/money'
 import type { BudgetLine } from '../lib/types'
 import { weeklyOnCosts, type OnCostSettings, type WeeklyOnCosts } from './oncosts'
 import { budgetBasis } from './vat'
@@ -42,9 +43,9 @@ function section(qty: number, rate: number, x: number, line: LineInputs, s: OnCo
   let weekly: WeeklyOnCosts | undefined
   if (line.wages && rate > 0) {
     weekly = weeklyOnCosts(rate, s, line)
-    net = Math.round(qty * x * weekly.total)
+    net = rnd(qty * x * weekly.total)
   } else {
-    net = Math.round(qty * rate * x)
+    net = rnd(qty * rate * x)
   }
   return { net, cost: budgetBasis(net, line.vat_rate, vatRegistered), weekly }
 }
@@ -54,6 +55,6 @@ export function lineBreakdown(line: LineInputs, s: OnCostSettings, show: CostSho
   const pre = section(Number(line.pre_qty), Number(line.pre_rate_pence), px, line, s, show.vat_registered)
   const week = section(Number(line.run_qty), Number(line.run_rate_pence), Number(line.run_x), line, s, show.vat_registered)
   const runningWeeks = timeline(show).runningWeeks
-  const running = Math.round(week.cost * runningWeeks)
+  const running = rnd(week.cost * runningWeeks)
   return { preX: px, pre, week, runningWeeks, running, total: pre.cost + running }
 }

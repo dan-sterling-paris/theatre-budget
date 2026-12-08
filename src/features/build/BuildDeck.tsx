@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { lineBreakdown } from '../../calc/lineCost'
 import { Button, cx, Empty, Header, ProgressBar } from '../../components/ui'
-import { useUpdateLine } from '../../lib/api'
+import { missingMasterLines, useAddMasterLines, useMaster, useRestoreLines, useUpdateLine } from '../../lib/api'
 import { formatGBP } from '../../lib/money'
 import type { BudgetLine, Decision } from '../../lib/types'
 import { useShowCtx } from '../shows/context'
 import { CostEditor, draftOf, type Draft } from './CostEditor'
+import { LinePicker } from './LinePicker'
 
 type Dir = 'right' | 'left' | 'up'
 const THRESHOLD = 110
@@ -21,6 +22,9 @@ export function BuildDeck() {
   const [undo, setUndo] = useState<{ id: string; decision: Decision; skipped_by_company: boolean }[]>([])
   // During the "later" pass, lines parked again go to the back of the queue.
   const [bumped, setBumped] = useState<string[]>([])
+  // A line picked from the list jumps the queue and opens straight into the cost editor.
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [picker, setPicker] = useState(false)
 
   const pending = lines.filter((l) => l.decision === 'pending')
   const later = lines.filter((l) => l.decision === 'later')
@@ -29,7 +33,7 @@ export function BuildDeck() {
     if (!laterPass) return pending
     return [...later].sort((a, b) => bumped.indexOf(a.id) - bumped.indexOf(b.id))
   }, [laterPass, pending, later, bumped])
-  const current: BudgetLine | undefined = deck[0]
+  const current: BudgetLine | undefined = (focusId ? lines.find((l) => l.id === focusId) : undefined) ?? deck[0]
 
   const decided = lines.filter((l) => l.decision === 'include' || l.decision === 'skip').length
   const deptLines = current ? lines.filter((l) => l.department === current.department) : []
@@ -40,8 +44,9 @@ export function BuildDeck() {
       const decision: Decision = dir === 'right' ? 'include' : dir === 'left' ? 'skip' : 'later'
       setExitDir(dir)
       setEditing(null)
+      setFocusId(null)
       setUndo((u) => [...u.slice(-19), { id: line.id, decision: line.decision, skipped_by_company: line.skipped_by_company }])
-      if (laterPass && decision === 'later') {
+      if (laterPass && decision === 'later' && line.decision === 'later') {
         setBumped((b) => [...b.filter((id) => id !== line.id), line.id])
         return
       }
@@ -55,6 +60,7 @@ export function BuildDeck() {
     if (!last) return
     setUndo((u) => u.slice(0, -1))
     setEditing(null)
+    setFocusId(null)
     setExitDir('left')
     setBumped((b) => b.filter((id) => id !== last.id))
     update.mutate({ id: last.id, patch: { decision: last.decision, skipped_by_company: last.skipped_by_company } })
@@ -81,6 +87,13 @@ export function BuildDeck() {
     return () => window.removeEventListener('keydown', onKey)
   }, [swipe, undoLast, editing])
 
+  function pick(id: string) {
+    const line = lines.find((l) => l.id === id)
+    if (!line) return
+    setFocusId(id)
+    setEditing(draftOf(line))
+  }
+
   if (!lines.length) {
     return (
       <>
@@ -89,12 +102,12 @@ export function BuildDeck() {
           title="No lines to go through yet"
           action={
             <div className="flex flex-col gap-2">
-              <Link to="/master"><Button>Upload your master list</Button></Link>
+              <Link to="/master"><Button>Paste in your master list</Button></Link>
               <Link to="../company"><Button variant="secondary">Add the company</Button></Link>
             </div>
           }
         >
-          Upload your master list CSV, or write the company list, and every line becomes a card here.
+          Paste in your master list, or write the company list, and every line becomes a card here.
         </Empty>
       </>
     )
@@ -107,9 +120,10 @@ export function BuildDeck() {
         back=".."
         sub={current ? `${decided} of ${lines.length} decided${laterPass ? ' · parked lines' : ''}` : 'All done'}
         right={
-          <button onClick={undoLast} disabled={!undo.length} className="h-10 rounded-full px-3 text-sm text-zinc-600 disabled:opacity-30">
-            ↶ Undo
-          </button>
+          <div className="flex">
+            <button onClick={() => setPicker(true)} className="h-10 rounded-full px-3 text-sm text-accent">☰ Lines</button>
+            <button onClick={undoLast} disabled={!undo.length} className="h-10 rounded-full px-3 text-sm text-zinc-600 disabled:opacity-30">↶ Undo</button>
+          </div>
         }
       />
       <div className="mx-auto w-full max-w-2xl px-4 pt-3">
@@ -118,12 +132,16 @@ export function BuildDeck() {
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-24 pt-4">
         {!current ? (
-          <DoneCard />
+          <DoneCard onPick={() => setPicker(true)} />
         ) : (
           <>
             <div className="mb-2 flex items-center justify-between text-xs text-zinc-500">
               <span className="font-medium text-zinc-700">{current.department}</span>
-              <span>{deptDone} of {deptLines.length} in department</span>
+              {focusId ? (
+                <button className="text-accent" onClick={() => { setFocusId(null); setEditing(null) }}>Back to the deck</button>
+              ) : (
+                <span>{deptDone} of {deptLines.length} in department</span>
+              )}
             </div>
             <div className="relative flex-1">
               <AnimatePresence initial={false} custom={exitDir}>
@@ -149,12 +167,18 @@ export function BuildDeck() {
           </>
         )}
       </main>
+      <LinePicker open={picker} onClose={() => setPicker(false)} onPick={pick} />
     </div>
   )
 }
 
-function DoneCard() {
-  const { totals } = useShowCtx()
+function DoneCard({ onPick }: { onPick: () => void }) {
+  const { totals, show, lines } = useShowCtx()
+  const master = useMaster()
+  const restore = useRestoreLines(show.current_version_id)
+  const addLines = useAddMasterLines()
+  const skipped = lines.filter((l) => l.decision === 'skip')
+  const missing = master.data ? missingMasterLines(master.data, lines) : []
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
       <div className="mb-3 text-4xl">🎭</div>
@@ -164,7 +188,17 @@ function DoneCard() {
       </p>
       <div className="mt-6 flex w-full flex-col gap-2">
         <Link to="../review"><Button size="lg" className="w-full">Review the budget</Button></Link>
-        <Link to=".."><Button variant="secondary" size="lg" className="w-full">Overview</Button></Link>
+        {skipped.length > 0 && (
+          <Button variant="secondary" size="lg" className="w-full" disabled={restore.isPending} onClick={() => restore.mutate(skipped.map((l) => l.id))}>
+            ↺ Bring back not-needed ({skipped.length})
+          </Button>
+        )}
+        {missing.length > 0 && (
+          <Button variant="secondary" size="lg" className="w-full" disabled={addLines.isPending} onClick={() => addLines.mutate({ show, add: missing })}>
+            + Add new master-list lines ({missing.length})
+          </Button>
+        )}
+        <Button variant="ghost" size="lg" className="w-full" onClick={onPick}>Pick a line to change</Button>
       </div>
     </div>
   )

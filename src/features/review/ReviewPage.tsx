@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Button, Card, Header, Label, Page, Segmented, Sheet, TextInput } from '../../components/ui'
-import { blankLine, useDeleteLine, useInsertLine, useUpdateLine } from '../../lib/api'
+import { blankLine, useDeleteLine, useInsertLine, useRestoreLines, useUpdateLine } from '../../lib/api'
 import { formatGBP } from '../../lib/money'
 import type { BudgetLine } from '../../lib/types'
+import { accountCodes } from '../../master/masterText'
 import { CostEditor, draftOf, type Draft } from '../build/CostEditor'
 import { departmentsOf, useShowCtx } from '../shows/context'
 
@@ -17,6 +18,8 @@ export function ReviewPage() {
   const [showSkipped, setShowSkipped] = useState(false)
   const [view, setView] = useState<View>('pre')
   const skipped = lines.filter((l) => l.decision === 'skip')
+  const restore = useRestoreLines(show.current_version_id)
+  const codes = useMemo(() => accountCodes(lines), [lines])
   const undecided = lines.filter((l) => l.decision === 'pending' || l.decision === 'later').length
 
   useEffect(() => {
@@ -36,14 +39,14 @@ export function ReviewPage() {
         {totals.departments.map((d) => (
           <section key={d.department} id={d.department} className="scroll-mt-16">
             <div className="mb-2 flex items-baseline justify-between px-1">
-              <h2 className="text-sm font-semibold text-zinc-700">{d.department}</h2>
+              <h2 className="text-sm font-semibold text-zinc-700"><span className="num font-normal text-zinc-400">{codes.dept.get(d.department)}</span> {d.department}</h2>
               <span className="num text-sm text-zinc-500">{formatGBP(pick(d), true)}</span>
             </div>
             <Card className="divide-y divide-zinc-100 p-0">
               {d.lines.map((lt) => (
                 <button key={lt.line.id} onClick={() => open(lt.line)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-zinc-50">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm">{lt.line.name}</div>
+                    <div className="truncate text-sm"><span className="num mr-2 text-[11px] text-zinc-400">{codes.line.get(lt.line.id)}</span>{lt.line.name}</div>
                     <div className="num truncate text-xs text-zinc-400">
                       {lt.line.decision !== 'include' ? 'not budgeted' : view === 'total'
                         ? lt.actual > 0 ? <>spent {formatGBP(lt.actual, true)} · <span className={lt.remaining < 0 ? 'text-red-600' : ''}>{formatGBP(lt.remaining, true)} left</span></> : 'nothing spent'
@@ -77,6 +80,9 @@ export function ReviewPage() {
             </button>
             {showSkipped && (
               <Card className="mt-2 divide-y divide-zinc-100 p-0">
+                <button onClick={() => restore.mutate(skipped.map((l) => l.id))} disabled={restore.isPending} className="w-full px-4 py-3 text-left text-sm font-medium text-accent">
+                  ↺ Put all {skipped.length} back in the deck
+                </button>
                 {skipped.map((l) => (
                   <button key={l.id} onClick={() => open(l)} className="flex w-full justify-between gap-3 px-4 py-3 text-left text-sm text-zinc-500">
                     <span className="truncate">{l.department} › {l.name}</span>

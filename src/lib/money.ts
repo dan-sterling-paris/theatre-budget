@@ -21,6 +21,11 @@ export function penceToInput(pence: number): string {
   return pence % 100 === 0 ? String(pence / 100) : (pence / 100).toFixed(2)
 }
 
+/** Round half away from zero, as Excel's ROUND does, so exports agree to the penny. */
+export function rnd(x: number): number {
+  return Math.sign(x) * Math.round(Math.abs(x))
+}
+
 export function pct(value: number, percent: number): number {
-  return Math.round((value * percent) / 100)
+  return rnd((value * percent) / 100)
 }

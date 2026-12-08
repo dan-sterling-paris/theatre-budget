@@ -44,7 +44,8 @@ export function exportData(ctx: {
     run,
     breakEven: ready ? breakEven(ctx.runInputs) : null,
     schedule: run ? recoupmentSchedule(ctx.runInputs, run.recoupable) : [],
-    codes: accountCodes(lines),
+    // Codes follow every line in the show, budgeted or not, so they match the app.
+    codes: accountCodes(ctx.lines),
     generated: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
   }
 }

@@ -1,4 +1,4 @@
-import { pct } from '../lib/money'
+import { pct, rnd } from '../lib/money'
 import { addDays, daysBetween, timeline, type TimelineShow } from '../lib/timeline'
 import type { IncomeLine, PerfPattern, Performance, Royalty, Show } from '../lib/types'
 
@@ -55,7 +55,7 @@ export interface Week {
  * less royalties and weekly running costs.
  */
 export function weekFromGross(gross: number, perfs: number, show: IncomeShow, royalties: RoyaltyInput[], weeklyRunning: number, runWeeks: number): Week {
-  const nbor = show.ticket_vat ? Math.round(gross / (1 + TICKET_VAT_RATE / 100)) : gross
+  const nbor = show.ticket_vat ? rnd(gross / (1 + TICKET_VAT_RATE / 100)) : gross
   const charges = pct(nbor, show.booking_fee_pct)
   let venue = 0
   let producer: number
@@ -68,7 +68,7 @@ export function weekFromGross(gross: number, perfs: number, show: IncomeShow, ro
       producer = nbor - charges
       break
     case 'guarantee':
-      producer = show.guarantee_per === 'week' ? Number(show.guarantee_fee_pence) : Math.round(Number(show.guarantee_fee_pence) / Math.max(runWeeks, 1))
+      producer = show.guarantee_per === 'week' ? Number(show.guarantee_fee_pence) : rnd(Number(show.guarantee_fee_pence) / Math.max(runWeeks, 1))
       venue = nbor - charges - producer
       break
   }
@@ -77,7 +77,7 @@ export function weekFromGross(gross: number, perfs: number, show: IncomeShow, ro
 }
 
 export function projectedPerfGross(show: Pick<IncomeShow, 'capacity' | 'avg_ticket_pence'>, soldPct: number, capacity?: number | null): number {
-  return Math.round(((capacity ?? show.capacity) * Number(show.avg_ticket_pence) * soldPct) / 100)
+  return rnd(((capacity ?? show.capacity) * Number(show.avg_ticket_pence) * soldPct) / 100)
 }
 
 /** A full week at the pattern's performance count: the recoupment schedule row. */
@@ -149,7 +149,7 @@ export function runSummary(inp: RunInputs, soldPct = inp.show.sold_pct): RunSumm
   // A part week (e.g. 2.5 run weeks) carries a part share of the running costs.
   const weeks = weekly.map((w, i) => {
     const share = Math.min(1, runWeeks - i)
-    return { start: w.start, ...weekFromGross(w.gross, w.perfs, show, royalties, Math.round(inp.weeklyRunning * share), runWeeks) }
+    return { start: w.start, ...weekFromGross(w.gross, w.perfs, show, royalties, rnd(inp.weeklyRunning * share), runWeeks) }
   })
 
   let cum = 0
@@ -216,7 +216,7 @@ export function recoupmentSchedule(inp: RunInputs, recoupable: number): RecoupRo
       ...w,
       // Nothing to recoup (other income covers it) is 0 weeks; otherwise round up to the quarter week.
       weeksToRecoup: recoupable <= 0 ? 0 : w.profit > 0 ? Math.ceil((recoupable / w.profit) * 4) / 4 : null,
-      runProfit: Math.round(w.profit * runWeeks) - recoupable,
+      runProfit: rnd(w.profit * runWeeks) - recoupable,
     }
   })
 }

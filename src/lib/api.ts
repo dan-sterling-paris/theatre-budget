@@ -27,6 +27,7 @@ function normShow(s: Show): Show {
     capacity: Number(s.capacity), avg_ticket_pence: Number(s.avg_ticket_pence), venue_min_pence: Number(s.venue_min_pence),
     producer_guarantee_pence: Number(s.producer_guarantee_pence), guarantee_fee_pence: Number(s.guarantee_fee_pence),
     perf_pattern: s.perf_pattern ?? DEFAULT_PATTERN,
+    timeline_anchor: s.timeline_anchor ?? 'start',
   }
 }
 function normLine(l: BudgetLine): BudgetLine {
@@ -134,7 +135,7 @@ export function blankLine(versionId: string, department: string): NewLine {
     version_id: versionId, master_line_id: null, department, name: '', sort_order: 100000, decision: 'include',
     pre_qty: 1, pre_rate_pence: 0, pre_x: null, run_qty: 1, run_rate_pence: 0, run_x: 1, wages: false,
     holiday: true, employer_ni: true, pension: true, vat_rate: 20, notes: null,
-    source: 'custom', company_key: null, skipped_by_company: false, v2: true,
+    source: 'custom', company_key: null, skipped_by_company: false,
   }
 }
 
@@ -198,14 +199,15 @@ export function useSaveCompany() {
 
 export type ShowInput = Pick<
   Show,
-  'title' | 'scale' | 'venue' | 'vat_registered' | 'rehearsal_start' | 'rehearsal_weeks' | 'tech_weeks' | 'run_weeks' | 'contingency_pct' | 'company_text'
+  | 'title' | 'scale' | 'venue' | 'vat_registered' | 'rehearsal_start' | 'rehearsal_weeks' | 'tech_weeks' | 'run_weeks'
+  | 'timeline_anchor' | 'closing' | 'contingency_pct' | 'company_text'
 >
 
 /** Store the derived dates too, so lists (and the previous app version) can show them. */
-export function withDerivedDates<T extends Partial<Show>>(patch: T, current?: Show): T & Pick<Show, 'first_preview' | 'closing'> {
+export function withDerivedDates<T extends Partial<Show>>(patch: T, current?: Show): T & Pick<Show, 'first_preview' | 'closing' | 'rehearsal_start'> {
   const merged = { ...current, ...patch } as Show
   const t = timeline(merged)
-  return { ...patch, first_preview: t.firstPerf, closing: t.closing }
+  return { ...patch, rehearsal_start: t.start, first_preview: t.firstPerf, closing: t.closing }
 }
 
 export function useCreateShow() {
@@ -276,7 +278,7 @@ export function useUpdateLine(versionId: string | null | undefined) {
   const key = ['lines', versionId]
   return useMutation({
     mutationFn: async ({ id, patch }: { id: string; patch: Partial<BudgetLine> }) =>
-      must(await supabase.from('tb_budget_lines').update({ ...patch, v2: true, updated_at: new Date().toISOString() }).eq('id', id)),
+      must(await supabase.from('tb_budget_lines').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)),
     // Optimistic, so swiping never waits on the network.
     onMutate: async ({ id, patch }) => {
       await qc.cancelQueries({ queryKey: key })
@@ -286,6 +288,16 @@ export function useUpdateLine(versionId: string | null | undefined) {
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(key, ctx.prev),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  })
+}
+
+/** Put lines back into the deck as cards to decide again. */
+export function useRestoreLines(versionId: string | null | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (ids: string[]) =>
+      must(await supabase.from('tb_budget_lines').update({ decision: 'pending', skipped_by_company: false, decided_at: null, updated_at: new Date().toISOString() }).in('id', ids)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['lines', versionId] }),
   })
 }
 
@@ -412,7 +424,7 @@ export function useSaveMasterText() {
   return useMutation({
     mutationFn: async (diff: MasterTextDiff) => {
       const now = new Date().toISOString()
-      if (diff.added.length) must(await supabase.from('tb_master_lines').insert(diff.added.map((l) => ({ ...l, calc_type: l.wages ? 'people' : 'fixed', active: true, updated_at: now }))))
+      if (diff.added.length) must(await supabase.from('tb_master_lines').insert(diff.added.map((l) => ({ ...l, active: true, updated_at: now }))))
       for (const { existing, next } of diff.kept) {
         if (existing.sort_order === next.sort_order && existing.active && existing.department === next.department && existing.name === next.name) continue
         must(await supabase.from('tb_master_lines').update({ sort_order: next.sort_order, department: next.department, name: next.name, active: true, updated_at: now }).eq('id', existing.id))
@@ -427,7 +439,7 @@ export function useSetMasterWages() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, wages }: { id: string; wages: boolean }) =>
-      must(await supabase.from('tb_master_lines').update({ wages, default_vat_rate: wages ? 0 : 20, calc_type: wages ? 'people' : 'fixed', updated_at: new Date().toISOString() }).eq('id', id)),
+      must(await supabase.from('tb_master_lines').update({ wages, default_vat_rate: wages ? 0 : 20, updated_at: new Date().toISOString() }).eq('id', id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['master'] }),
   })
 }

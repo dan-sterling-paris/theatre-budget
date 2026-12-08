@@ -122,17 +122,25 @@ export function NumberInput({ value, onChange, suffix, step }: { value: number; 
   )
 }
 
-export function Stepper({ value, onChange, min = 0 }: { value: number; onChange: (n: number) => void; min?: number }) {
+export function Stepper({ value, onChange, min = 0, step = 1, format }: { value: number; onChange: (n: number) => void; min?: number; step?: number; format?: (n: number) => string }) {
+  const [text, setText] = useState<string | null>(null)
+  const round = (n: number) => Math.round(n / step) * step
   return (
     <div className="flex h-12 items-center rounded-xl bg-white ring-1 ring-zinc-200">
-      <button type="button" className="h-full w-12 text-xl text-zinc-500" onClick={() => onChange(Math.max(min, value - 1))} aria-label="Decrease">−</button>
+      <button type="button" className="h-full w-11 shrink-0 text-xl text-zinc-500" onClick={() => onChange(Math.max(min, round(value - step)))} aria-label="Decrease">−</button>
       <input
         inputMode="decimal"
-        value={value}
-        onChange={(e) => Number.isFinite(Number(e.target.value)) && onChange(Number(e.target.value))}
+        value={text ?? (format ? format(value) : String(value))}
+        onFocus={() => setText(String(value))}
+        onBlur={() => setText(null)}
+        onChange={(e) => {
+          setText(e.target.value)
+          const n = Number(e.target.value.replace('½', '.5'))
+          if (e.target.value !== '' && Number.isFinite(n)) onChange(Math.max(min, n))
+        }}
         className="num h-full min-w-0 flex-1 bg-transparent text-center outline-none"
       />
-      <button type="button" className="h-full w-12 text-xl text-zinc-500" onClick={() => onChange(value + 1)} aria-label="Increase">+</button>
+      <button type="button" className="h-full w-11 shrink-0 text-xl text-zinc-500" onClick={() => onChange(round(value + step))} aria-label="Increase">+</button>
     </div>
   )
 }

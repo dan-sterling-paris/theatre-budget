@@ -42,6 +42,8 @@ export interface Show {
   tech_weeks: number
   run_weeks: number
   first_perf: string | null
+  /** 'closing': the timeline is worked back from the closing date. */
+  timeline_anchor: 'start' | 'closing'
   /** Derived from the timeline and stored for lists. */
   first_preview: string | null
   closing: string | null
@@ -96,7 +98,6 @@ export interface BudgetLine {
   source: 'master' | 'company' | 'custom'
   company_key: string | null
   skipped_by_company: boolean
-  v2: boolean
 }
 
 export interface Expense {
