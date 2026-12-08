@@ -86,15 +86,24 @@ describe('excel export', () => {
       for (const l of LINES.filter((x) => x.decision === 'include')) {
         const r = refs.lineRows.get(l.id)!
         const b = lineBreakdown(l, S, show)
-        expect(get(B, `M${r}`), `${l.name} pre`).toBeCloseTo(pounds(b.pre.cost), 6)
-        expect(get(B, `Q${r}`), `${l.name} weekly`).toBeCloseTo(pounds(b.week.cost), 6)
-        expect(get(B, `R${r}`), `${l.name} run`).toBeCloseTo(pounds(b.running), 6)
+        expect(get(B, `R${r}`), `${l.name} pre`).toBeCloseTo(pounds(b.pre.cost), 6)
+        expect(get(B, `AA${r}`), `${l.name} weekly`).toBeCloseTo(pounds(b.week.cost), 6)
+        expect(get(B, `AB${r}`), `${l.name} run`).toBeCloseTo(pounds(b.running), 6)
+        // Every part shown matches the app, and the parts add up to the total.
+        const parts = ['pay', 'holiday', 'ni', 'pension', 'vat'] as const
+        parts.forEach((k, i) => {
+          expect(get(B, `${'MNOPQ'[i]}${r}`), `${l.name} pre ${k}`).toBeCloseTo(pounds(b.pre.parts[k]), 6)
+          expect(get(B, `${'VWXYZ'[i]}${r}`), `${l.name} weekly ${k}`).toBeCloseTo(pounds(b.week.parts[k]), 6)
+        })
+        const sum = (cols: string) => cols.split('').reduce((a, c) => a + Number(get(B, `${c}${r}`)), 0)
+        expect(sum('MNOPQ')).toBeCloseTo(Number(get(B, `R${r}`)), 6)
+        expect(sum('VWXYZ')).toBeCloseTo(Number(get(B, `AA${r}`)), 6)
       }
       expect(get('Top Sheet', `D${refs.preTot}`)).toBeCloseTo(pounds(totals.preTotal), 6)
       expect(get('Top Sheet', `D${refs.runTot}`)).toBeCloseTo(pounds(totals.weekly), 6)
       expect(get('Top Sheet', `D${refs.capRow}`)).toBeCloseTo(pounds(totals.capitalisation), 6)
       expect(get('Top Sheet', `D${refs.capRow + 2}`)).toBeCloseTo(pounds(totals.total), 6)
-      expect(get(B, `T${refs.totalRow}`)).toBeCloseTo(pounds(totals.actual - totals.unallocated), 6)
+      expect(get(B, `AD${refs.totalRow}`)).toBeCloseTo(pounds(totals.actual - totals.unallocated), 6)
       expect(get('Top Sheet', `D${refs.ttrCreditRow}`), 'TTR credit').toBeCloseTo(pounds(ttr.credit), 6)
       expect(get('Recoupment Schedule', 'B6'), 'to recoup').toBeCloseTo(pounds(d.run!.recoupable), 6)
 

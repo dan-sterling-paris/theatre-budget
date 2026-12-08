@@ -51,8 +51,8 @@ export function ReviewPage() {
                       {lt.line.decision !== 'include' ? 'not budgeted' : view === 'total'
                         ? lt.actual > 0 ? <>spent {formatGBP(lt.actual, true)} · <span className={lt.remaining < 0 ? 'text-red-600' : ''}>{formatGBP(lt.remaining, true)} left</span></> : 'nothing spent'
                         : view === 'pre'
-                          ? lt.pre ? `${lt.line.pre_qty} × ${formatGBP(lt.line.pre_rate_pence, true)} × ${lt.b.preX}${lt.line.wages ? ' wks + on-costs' : ''}` : '—'
-                          : lt.weekly ? `${lt.line.run_qty} × ${formatGBP(lt.line.run_rate_pence, true)}${lt.line.run_x !== 1 ? ` × ${lt.line.run_x}` : ''}${lt.line.wages ? ' + on-costs' : ''} per week` : '—'}
+                          ? lt.pre ? `${lt.line.pre_qty} × ${formatGBP(lt.line.pre_rate_pence)} × ${lt.b.preX} = ${formatGBP(lt.b.pre.parts.pay)}${lt.pre !== lt.b.pre.parts.pay ? ` + ${formatGBP(lt.pre - lt.b.pre.parts.pay)} ${lt.line.wages ? 'on-costs' : 'VAT'}` : ''}` : '—'
+                          : lt.weekly ? `${lt.line.run_qty} × ${formatGBP(lt.line.run_rate_pence)}${lt.line.run_x !== 1 ? ` × ${lt.line.run_x}` : ''} = ${formatGBP(lt.b.week.parts.pay)}${lt.weekly !== lt.b.week.parts.pay ? ` + ${formatGBP(lt.weekly - lt.b.week.parts.pay)} ${lt.line.wages ? 'on-costs' : 'VAT'}` : ''} /wk` : '—'}
                     </div>
                   </div>
                   <div className={`num text-sm font-medium ${pick(lt) ? '' : 'text-zinc-300'}`}>{formatGBP(pick(lt), true)}</div>

@@ -126,3 +126,19 @@ describe('rehearsal-linked costs', () => {
     expect(lineBreakdown(cast, S, short).pre.cost).toBeLessThan(lineBreakdown(cast, S, SHOW).pre.cost)
   })
 })
+
+describe('line parts add up', () => {
+  it('pay + holiday + NI + pension + VAT = total, for the ODO principal', () => {
+    // 1 × £649.93 × 3 weeks: the case that looked wrong in the export.
+    const b = lineBreakdown(line({ wages: true, pre_qty: 1, pre_rate_pence: 64993, pre_x: 3, vat_rate: 0 }), S, SHOW)
+    expect(b.pre.parts).toEqual({ pay: 194979, holiday: 23535, ni: 28458, pension: 5850, vat: 0 })
+    expect(b.pre.cost).toBe(252822) // £2,528.22, as in the export
+  })
+  it('VAT is its own part when not registered, and running parts add up', () => {
+    const b = lineBreakdown(line({ pre_rate_pence: 33333, pre_x: 1, run_rate_pence: 90567, run_x: 1 }), S, { ...SHOW, vat_registered: false, run_weeks: 3.5 })
+    expect(b.pre.parts.vat).toBe(6667)
+    expect(b.pre.cost).toBe(33333 + 6667)
+    const r = b.runningParts
+    expect(r.pay + r.holiday + r.ni + r.pension + r.vat).toBe(b.running)
+  })
+})

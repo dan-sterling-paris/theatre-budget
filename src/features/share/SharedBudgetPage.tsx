@@ -9,6 +9,7 @@ import { shortDate } from '../../lib/dates'
 import { formatGBP } from '../../lib/money'
 import { fmtWeeks } from '../../lib/timeline'
 import { accountCodes } from '../../master/masterText'
+import { detailRows, money, qtyText } from '../../export/detailRows'
 import { sharedView, type SharedView } from './shareUtil'
 
 const g = (p: number) => formatGBP(p, true)
@@ -42,7 +43,7 @@ export function SharedBudgetPage() {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  return <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">{children}</div>
+  return <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8">{children}</div>
 }
 
 function Budget({ v, updated }: { v: SharedView; updated: number }) {
@@ -212,37 +213,67 @@ function TopSheet({ v, codes }: { v: SharedView; codes: Codes }) {
 }
 
 function Detail({ v, codes }: { v: SharedView; codes: Codes }) {
-  const rate = (p: number) => (p ? formatGBP(p, p % 100 === 0) : '')
-  const num = (n: number) => String(Math.round(n * 100) / 100)
-  const rows: ReactNode[][] = []
-  for (const d of v.totals.departments) {
-    for (const l of d.lines) {
-      const ln = l.line
-      const on = ln.decision === 'include'
-      const hasPre = on && ln.pre_rate_pence > 0
-      const hasRun = on && ln.run_rate_pence > 0
-      rows.push([
-        <span className="text-zinc-400">{codes.line.get(ln.id)}</span>, <span className="text-zinc-500">{d.department}</span>, `${ln.name}${ln.wages ? ' *' : ''}`,
-        hasPre ? num(ln.pre_qty) : '', hasPre ? rate(ln.pre_rate_pence) : '', hasPre ? num(l.b.preX) : '', l.pre ? <b>{g(l.pre)}</b> : '',
-        hasRun ? num(ln.run_qty) : '', hasRun ? rate(ln.run_rate_pence) : '', hasRun ? num(ln.run_x) : '', l.weekly ? <b>{g(l.weekly)}</b> : '',
-        on && l.b.running ? g(l.b.running) : '',
-      ])
-    }
-    rows.push([
-      <b>{codes.dept.get(d.department)}</b>, <b>Sub-total</b>, <b className="text-zinc-500">{d.department}</b>, '', '', '', <b>{g(d.pre)}</b>, '', '', '', <b>{g(d.weekly)}</b>,
-      <b>{g(d.lines.reduce((a, l) => a + (l.line.decision === 'include' ? l.b.running : 0), 0))}</b>,
-    ])
-  }
+  const rows = detailRows(v.totals, codes, v.settings)
+  const rate = (p: number | undefined) => (p ? formatGBP(p, p % 100 === 0) : '')
+  const sep = 'border-l border-zinc-200 pl-5'
+  const num = "px-2.5 py-1.5 text-right whitespace-nowrap"
   return (
-    <Section title="Budget detail" sub="Pre-production is one-off; weekly running is per week, × the running weeks. * Wages lines include holiday pay, NI and pension.">
-      <Table
-        minWidth="62rem"
-        groups={[{ start: 3, span: 4, label: 'Pre-production' }, { start: 7, span: 4, label: 'Weekly running' }, { start: 11, span: 1, label: 'Whole run' }]}
-        head={['Account', 'Department', 'Detail', 'Qty', 'Rate', 'X', 'Pre-prod', 'Qty', 'Rate', 'X', 'Per week', 'Over run']}
-        right={[3, 4, 5, 6, 7, 8, 9, 10, 11]}
-        rows={rows}
-        foot={[['', 'Total', '', '', '', '', g(v.totals.preSubtotal), '', '', '', g(v.totals.weekly), g(v.totals.running)]]}
-      />
+    <Section title="Budget detail" sub="Each line shows Qty × Rate × X, then holiday pay, employer's NI, pension and VAT where they apply; the = row is the line's total. Pre-production is one-off; weekly running is per week, × the running weeks.">
+      <div className="overflow-x-auto rounded-xl ring-1 ring-zinc-200">
+        <table className="num w-full text-[13px]" style={{ minWidth: '62rem' }}>
+          <thead className="bg-zinc-50 text-xs text-zinc-500">
+            <tr className="text-[10px] uppercase tracking-wider text-zinc-400">
+              <th colSpan={3} />
+              <th colSpan={4} className="border-l border-zinc-200 px-3 pt-2 text-center font-medium">Pre-production</th>
+              <th colSpan={4} className="border-l border-zinc-200 px-3 pt-2 text-center font-medium">Weekly running</th>
+              <th colSpan={3} className="border-l border-zinc-200 px-3 pt-2 text-center font-medium">Whole run</th>
+            </tr>
+            <tr>
+              {['Account', 'Department', 'Detail'].map((h) => <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>)}
+              {['Qty', 'Rate', 'X', 'Total', 'Qty', 'Rate', 'X', 'Per week', 'Over run', 'Actual', 'Remaining'].map((h, i) => (
+                <th key={i} className={cx('whitespace-nowrap px-3 py-2 text-right font-medium', [0, 4, 8].includes(i) && sep)}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.filter((r) => r.kind !== 'grand').map((r, i) => {
+              if (r.kind === 'line') {
+                return (
+                  <tr key={i} className="border-t border-zinc-100">
+                    <td className="px-3 py-1.5 text-zinc-400">{r.account}</td>
+                    <td className="max-w-[12rem] truncate px-3 py-1.5 text-zinc-500">{r.department}</td>
+                    <td className="max-w-[18rem] truncate px-3 py-1.5">{r.detail}</td>
+                    <td className={cx(num, sep)}>{qtyText(r.preQty)}</td><td className={num}>{rate(r.preRate)}</td><td className={num}>{qtyText(r.preX)}</td><td className={cx(num, 'font-semibold')}>{money(r.pre)}</td>
+                    <td className={cx(num, sep)}>{qtyText(r.runQty)}</td><td className={num}>{rate(r.runRate)}</td><td className={num}>{qtyText(r.runX)}</td><td className={cx(num, 'font-semibold')}>{money(r.weekly)}</td>
+                    <td className={cx(num, sep)}>{money(r.over)}</td><td className={num}>{money(r.actual)}</td><td className={num}>{money(r.remaining)}</td>
+                  </tr>
+                )
+              }
+              const tone = r.kind === 'part' ? 'text-xs italic text-zinc-500' : r.kind === 'total' ? 'font-semibold' : 'bg-zinc-50 font-semibold'
+              const rule = r.kind === 'total' ? 'border-t border-zinc-300' : ''
+              return (
+                <tr key={i} className={cx(r.kind === 'subtotal' ? 'border-t border-zinc-200' : r.kind === 'part' ? '' : 'border-t border-transparent', tone)}>
+                  <td className="px-3 py-1">{r.kind === 'subtotal' ? r.account : ''}</td>
+                  <td colSpan={2} className={cx('truncate py-1 pr-3', r.kind === 'subtotal' ? 'pl-3' : 'pl-8')}>{r.detail}</td>
+                  <td colSpan={3} className={sep} /><td className={cx(num, 'py-1', rule)}>{money(r.pre)}</td>
+                  <td colSpan={3} className={sep} /><td className={cx(num, 'py-1', rule)}>{money(r.weekly)}</td>
+                  <td className={cx(num, 'py-1', sep, rule)}>{money(r.over)}</td><td className={cx(num, 'py-1')}>{money(r.actual)}</td><td className={cx(num, 'py-1')}>{money(r.remaining)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot className="bg-zinc-100 font-semibold">
+            {rows.filter((r) => r.kind === 'grand').map((r, i) => (
+              <tr key={i} className="border-t-2 border-zinc-300">
+                <td /><td colSpan={2} className="px-3 py-2">Total</td>
+                <td colSpan={3} className={sep} /><td className={num}>{money(r.pre)}</td>
+                <td colSpan={3} className={sep} /><td className={num}>{money(r.weekly)}</td>
+                <td className={cx(num, sep)}>{money(r.over)}</td><td className={num}>{money(r.actual)}</td><td className={num}>{money(r.remaining)}</td>
+              </tr>
+            ))}
+          </tfoot>
+        </table>
+      </div>
     </Section>
   )
 }

@@ -31,19 +31,6 @@ const head = (ws: ExcelJS.Worksheet, row: number, values: (string | null)[]) => 
   r.border = { bottom: { style: 'thin' } }
 }
 
-/**
- * The net cost of one section (No × Rate × X) as an Excel formula, rounding exactly where the app does:
- * wages add holiday, employer's NI above the threshold and pension per week.
- */
-function netFormula(r: number, qty: string, rate: string, x: string) {
-  const R = `${rate}${r}`
-  const hol = `${pr(R, `*${A.hol}/100`)}*$F${r}`
-  const ni = `$G${r}*${pr(`MAX(0,${R}+${hol}-${A.thr})`, `*${A.ni}/100`)}`
-  const pen = `${pr(R, `*${A.pen}/100`)}*$H${r}`
-  return `IF(AND($E${r}=1,${R}>0),ROUND(${qty}${r}*${x}${r}*ROUND((${R}+${hol}+${ni}+${pen})*100,0),0)/100,ROUND(${qty}${r}*ROUND(${R}*100,0)*${x}${r},0)/100)`
-}
-const withVat = (net: string, r: number) => `${net}+IF(${A.vatReg}=1,0,${pr(net, `*$I${r}/100`)})`
-
 export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   const { show, settings, t, totals } = d
   const wb = new ExcelJS.Workbook()
@@ -111,11 +98,12 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   assumption(35, 'TTR reduces the amount to recoup (1 = yes)', show.ttr_in_recoup ? 1 : 0, undefined, 'Estimate: assumes the loss is surrendered for a payable credit')
 
   // ---------- Pre-Production & Running Budget ----------
+  // Each block shows its working: Pay (No × Rate × X) + Holiday + NI + Pension + VAT = TOTAL.
   budget.columns = [
     { width: 7 }, { width: 10 }, { width: 22 }, { width: 34 }, { width: 7 }, { width: 5 }, { width: 5 }, { width: 5 }, { width: 6 },
-    { width: 6 }, { width: 11 }, { width: 6 }, { width: 13 }, { width: 6 }, { width: 11 }, { width: 6 }, { width: 13 }, { width: 13 },
-    { width: 14 }, { width: 13 }, { width: 13 }, { width: 30 }, { width: 12, hidden: true }, { width: 12, hidden: true },
-    { width: 6 }, { width: 7 }, { width: 12, hidden: true }, { width: 12, hidden: true },
+    { width: 6 }, { width: 11 }, { width: 6 }, { width: 12 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 13 },
+    { width: 6 }, { width: 11 }, { width: 6 }, { width: 12 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 13 },
+    { width: 13 }, { width: 14 }, { width: 13 }, { width: 13 }, { width: 6 }, { width: 7 }, { width: 12, hidden: true }, { width: 12, hidden: true }, { width: 30 },
   ]
   budget.getCell('A1').value = 'PRE-PRODUCTION AND RUNNING BUDGET'
   budget.getCell('A1').font = { bold: true, size: 14 }
@@ -123,16 +111,41 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   budget.getCell('D3').value = show.title
   budget.getCell('A4').value = 'VENUE:'
   budget.getCell('D4').value = show.venue ?? 'TBC'
-  budget.getCell('A5').value = 'SUBJECT TO CHANGE'
+  budget.getCell('A5').value = "SUBJECT TO CHANGE · Wages lines add holiday pay, employer's NI and pension (rates on Assumptions). Each part is shown and adds up to the TOTAL."
   budget.getCell('J6').value = 'PRE-PRODUCTION'
-  budget.getCell('N6').value = 'RUNNING (WEEKLY)'
+  budget.getCell('S6').value = 'RUNNING (WEEKLY)'
+  budget.getCell('AB6').value = 'WHOLE RUN'
   budget.getRow(6).font = bold
-  head(budget, 7, ['Line', 'Account', 'Department', 'Detail', 'Wages', 'Hol', 'NI', 'Pen', 'VAT %', 'No', 'Rate', 'X', 'TOTAL', 'No', 'Rate', 'X', 'TOTAL / wk', 'Over run', 'Line total', 'Actual', 'Remaining', 'Notes', 'pre net', 'run net', 'TTR', 'UK %', 'TTR core', 'UK core'])
+  head(budget, 7, [
+    'Line', 'Account', 'Department', 'Detail', 'Wages', 'Hol', 'NI', 'Pen', 'VAT %',
+    'No', 'Rate', 'X', 'Pay', 'Holiday', 'Emp. NI', 'Pension', 'VAT', 'TOTAL',
+    'No', 'Rate', 'X', 'Pay', 'Holiday', 'Emp. NI', 'Pension', 'VAT', 'TOTAL / wk',
+    'Over run', 'Line total', 'Actual', 'Remaining', 'TTR', 'UK %', 'TTR core', 'UK core', 'Notes',
+  ])
+
+  /** Pay, holiday, NI, pension, VAT and total for one block, rounding exactly as the app does. */
+  const block = (r: number, c: { qty: string; rate: string; x: string; pay: string; hol: string; ni: string; pen: string; vat: string; total: string }) => {
+    const R = `$${c.rate}${r}`
+    const Q = `$${c.qty}${r}`
+    const X = `$${c.x}${r}`
+    const holW = `${pr(R, `*${A.hol}/100`)}*$F${r}`
+    const niW = `$G${r}*${pr(`MAX(0,${R}+${holW}-${A.thr})`, `*${A.ni}/100`)}`
+    const penW = `${pr(R, `*${A.pen}/100`)}*$H${r}`
+    const onCost = (weekly: string) => `IF(AND($E${r}=1,${R}>0),ROUND(${Q}*${X}*ROUND((${weekly})*100,0),0)/100,0)`
+    const row = budget.getRow(r)
+    row.getCell(c.pay).value = f(`ROUND(${Q}*ROUND(${R}*100,0)*${X},0)/100`)
+    row.getCell(c.hol).value = f(onCost(holW))
+    row.getCell(c.ni).value = f(onCost(niW))
+    row.getCell(c.pen).value = f(onCost(penW))
+    row.getCell(c.vat).value = f(`IF(${A.vatReg}=1,0,${pr(`$${c.pay}${r}+$${c.hol}${r}+$${c.ni}${r}+$${c.pen}${r}`, `*$I${r}/100`)})`)
+    row.getCell(c.total).value = f(`SUM($${c.pay}${r}:$${c.vat}${r})`)
+  }
 
   let r = 8
   const subtotalRows: number[] = []
   const lineRows = new Map<string, number>()
   const depts = [...new Set(d.lines.map((l) => l.department))]
+  const SUM_COLS = ['M', 'N', 'O', 'P', 'Q', 'R', 'V', 'W', 'X', 'Y', 'Z', 'AA', 'AB', 'AC', 'AD', 'AE']
   for (const dept of depts) {
     const start = r
     for (const l of d.lines.filter((x) => x.department === dept)) {
@@ -141,30 +154,32 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
       const deptCode = d.codes.dept.get(dept)!
       row.values = [
         Number(deptCode), d.codes.line.get(l.id)!, dept, l.name, l.wages ? 1 : 0, l.holiday ? 1 : 0, l.employer_ni ? 1 : 0, l.pension ? 1 : 0, l.vat_rate,
-        l.pre_qty, p2(l.pre_rate_pence), null, null, l.run_qty, p2(l.run_rate_pence), l.run_x,
+        l.pre_qty, p2(l.pre_rate_pence), null,
       ]
       // A blank pre-production X follows the rehearsal weeks.
-      row.getCell(12).value = l.pre_x !== null ? l.pre_x : f(A.reh, t.rehearsalWeeks)
-      row.getCell(23).value = f(netFormula(r, '$J', '$K', '$L'))
-      row.getCell(24).value = f(netFormula(r, '$N', '$O', '$P'))
-      row.getCell(13).value = f(withVat(`$W${r}`, r))
-      row.getCell(17).value = f(withVat(`$X${r}`, r))
-      row.getCell(18).value = f(pr(`$Q${r}`, `*${A.running}`))
-      row.getCell(19).value = f(`$M${r}+$R${r}`)
-      row.getCell(20).value = f(`SUMIF(Spend!$B:$B,$B${r},Spend!$H:$H)`)
-      row.getCell(21).value = f(`$S${r}-$T${r}`)
-      row.getCell(22).value = l.notes ?? ''
+      row.getCell('L').value = l.pre_x !== null ? l.pre_x : f(A.reh, t.rehearsalWeeks)
+      block(r, { qty: 'J', rate: 'K', x: 'L', pay: 'M', hol: 'N', ni: 'O', pen: 'P', vat: 'Q', total: 'R' })
+      row.getCell('S').value = l.run_qty
+      row.getCell('T').value = p2(l.run_rate_pence)
+      row.getCell('U').value = l.run_x
+      block(r, { qty: 'S', rate: 'T', x: 'U', pay: 'V', hol: 'W', ni: 'X', pen: 'Y', vat: 'Z', total: 'AA' })
+      // Each weekly part × running weeks, so the over-run figure adds up too.
+      row.getCell('AB').value = f(['V', 'W', 'X', 'Y', 'Z'].map((c) => pr(`$${c}${r}`, `*${A.running}`)).join('+'))
+      row.getCell('AC').value = f(`$R${r}+$AB${r}`)
+      row.getCell('AD').value = f(`SUMIF(Spend!$B:$B,$B${r},Spend!$H:$H)`)
+      row.getCell('AE').value = f(`$AC${r}-$AD${r}`)
       // Theatre Tax Relief: only pre-production counts as core expenditure.
-      row.getCell(25).value = l.ttr ? 1 : 0
-      row.getCell(26).value = Number(l.ttr_uk_pct)
-      row.getCell(27).value = f(`$M${r}*$Y${r}`)
-      row.getCell(28).value = f(pr(`$AA${r}`, `*$Z${r}/100`))
+      row.getCell('AF').value = l.ttr ? 1 : 0
+      row.getCell('AG').value = Number(l.ttr_uk_pct)
+      row.getCell('AH').value = f(`$R${r}*$AF${r}`)
+      row.getCell('AI').value = f(pr(`$AH${r}`, `*$AG${r}/100`))
+      row.getCell('AJ').value = l.notes ?? ''
       r++
     }
     const end = r - 1
     const sub = budget.getRow(r)
     sub.getCell(4).value = `SUB-TOTAL ${dept.toUpperCase()}`
-    for (const col of ['M', 'Q', 'R', 'S', 'T', 'U']) sub.getCell(col).value = f(`SUM(${col}${start}:${col}${end})`)
+    for (const col of SUM_COLS) sub.getCell(col).value = f(`SUM(${col}${start}:${col}${end})`)
     sub.font = bold
     sub.border = { top: { style: 'thin' } }
     subtotalRows.push(r)
@@ -172,13 +187,13 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   }
   const totalRow = r
   budget.getCell(`D${totalRow}`).value = 'TOTAL'
-  for (const col of ['M', 'Q', 'R', 'S', 'T', 'U']) budget.getCell(`${col}${totalRow}`).value = f(subtotalRows.length ? subtotalRows.map((x) => `${col}${x}`).join('+') : '0')
+  for (const col of SUM_COLS) budget.getCell(`${col}${totalRow}`).value = f(subtotalRows.length ? subtotalRows.map((x) => `${col}${x}`).join('+') : '0')
   budget.getRow(totalRow).font = bold
   budget.getRow(totalRow).border = { top: { style: 'double' } }
-  for (let i = 8; i <= totalRow; i++) for (const col of ['K', 'M', 'O', 'Q', 'R', 'S', 'T', 'U']) budget.getCell(`${col}${i}`).numFmt = GBP
+  for (let i = 8; i <= totalRow; i++) for (const col of ['K', 'T', ...SUM_COLS]) budget.getCell(`${col}${i}`).numFmt = GBP
   // A hairline before each block: pre-production | running | whole run.
   for (let i = 6; i <= totalRow; i++) {
-    for (const col of ['J', 'N', 'R']) {
+    for (const col of ['J', 'S', 'AB']) {
       const c = budget.getCell(`${col}${i}`)
       c.border = { ...c.border, left: { style: 'thin', color: { argb: 'FFBFBFBF' } } }
     }
@@ -211,7 +226,7 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
     const code = d.codes.dept.get(dept)!
     top.getCell(`B${tr}`).value = Number(code)
     top.getCell(`C${tr}`).value = dept.toUpperCase()
-    top.getCell(`D${tr}`).value = f(`SUMIF(${B}!$A:$A,$B${tr},${B}!$M:$M)`)
+    top.getCell(`D${tr}`).value = f(`SUMIF(${B}!$A:$A,$B${tr},${B}!$R:$R)`)
     tr++
   }
   const preSub = tr
@@ -234,8 +249,8 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   for (const dept of depts) {
     top.getCell(`B${tr}`).value = Number(d.codes.dept.get(dept)!)
     top.getCell(`C${tr}`).value = dept.toUpperCase()
-    top.getCell(`D${tr}`).value = f(`SUMIF(${B}!$A:$A,$B${tr},${B}!$Q:$Q)`)
-    top.getCell(`E${tr}`).value = f(`SUMIF(${B}!$A:$A,$B${tr},${B}!$R:$R)`)
+    top.getCell(`D${tr}`).value = f(`SUMIF(${B}!$A:$A,$B${tr},${B}!$AA:$AA)`)
+    top.getCell(`E${tr}`).value = f(`SUMIF(${B}!$A:$A,$B${tr},${B}!$AB:$AB)`)
     tr++
   }
   const runTot = tr
@@ -254,8 +269,8 @@ export async function buildWorkbook(d: ExportData): Promise<ExcelJS.Workbook> {
   top.getCell(`B${T0}`).value = 'THEATRE TAX RELIEF (ESTIMATE)'
   top.getCell(`B${T0}`).font = bold
   const ttrRows: [string, string, string?][] = [
-    ['Core expenditure (qualifying pre-production)', `SUM(${B}!$AA:$AA)`],
-    ['UK core expenditure', `SUM(${B}!$AB:$AB)`],
+    ['Core expenditure (qualifying pre-production)', `SUM(${B}!$AH:$AH)`],
+    ['UK core expenditure', `SUM(${B}!$AI:$AI)`],
     ['Cap (share of core that can qualify)', pr(`D${T0 + 1}`, `*${A.ttrCap}/100`)],
     ['Qualifying expenditure', `MIN(D${T0 + 2},D${T0 + 3})`],
     ['Rate', `IF(${A.ttrTour}=1,${A.ttrTRate},${A.ttrRate})`, PCT],

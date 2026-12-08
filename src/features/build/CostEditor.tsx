@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { lineBreakdown, type CostShow } from '../../calc/lineCost'
+import { useEffect, useState, type ReactNode } from 'react'
+import { lineBreakdown, type CostParts, type CostShow } from '../../calc/lineCost'
 import { cx, Label, MoneyInput, Segmented, Toggle } from '../../components/ui'
 import { formatGBP, pct } from '../../lib/money'
 import { fmtWeeks, timeline } from '../../lib/timeline'
@@ -41,12 +41,28 @@ function Num({ value, onChange, placeholder, nullable, label }: { value: number 
   )
 }
 
+/** The working under a block: Pay + holiday + NI + pension + VAT = total, shown whenever there's more than pay. */
+function Working({ parts, total }: { parts: CostParts; total: number }) {
+  const extras: [string, number][] = [
+    ['holiday', parts.holiday], ['NI', parts.ni], ['pension', parts.pension], ['VAT', parts.vat],
+  ].filter(([, v]) => (v as number) > 0) as [string, number][]
+  if (!extras.length) return null
+  return (
+    <div className="num mt-2 rounded-lg bg-white px-2.5 py-1.5 text-[11px] leading-5 text-zinc-500 ring-1 ring-zinc-200">
+      {formatGBP(parts.pay)} pay
+      {extras.map(([k, v]) => <span key={k}> + {formatGBP(v)} {k}</span>)}
+      <span className="font-semibold text-zinc-800"> = {formatGBP(total)}</span>
+    </div>
+  )
+}
+
 function Section({
-  title, hint, total, qty, rate, x, xLabel, xPlaceholder, xNullable, onQty, onRate, onX, rateLabel, autoFocus,
+  title, hint, total, qty, rate, x, xLabel, xPlaceholder, xNullable, onQty, onRate, onX, rateLabel, autoFocus, children,
 }: {
   title: string; hint: string; total: number
   qty: number; rate: number; x: number | null; xLabel: string; xPlaceholder?: string; xNullable?: boolean
   onQty: (n: number) => void; onRate: (p: number) => void; onX: (n: number | null) => void; rateLabel: string; autoFocus?: boolean
+  children?: ReactNode
 }) {
   return (
     <div className="rounded-2xl bg-zinc-50 p-3 ring-1 ring-zinc-200">
@@ -62,6 +78,7 @@ function Section({
         <div><div className="mb-1 text-[11px] text-zinc-500">{rateLabel}</div><MoneyInput autoFocus={autoFocus} value={rate} onChange={onRate} /></div>
         <div><div className="mb-1 text-[11px] text-zinc-500">{xLabel}</div><Num label={`${title} ${xLabel}`} value={x} placeholder={xPlaceholder} nullable={xNullable} onChange={onX} /></div>
       </div>
+      {children}
     </div>
   )
 }
@@ -106,7 +123,9 @@ export function CostEditor({
         onRate={(pre_rate_pence) => onChange({ pre_rate_pence })}
         onX={(pre_x) => onChange({ pre_x })}
         autoFocus={autoFocus}
-      />
+      >
+        <Working parts={b.pre.parts} total={b.pre.cost} />
+      </Section>
 
       <div className="-mt-1 flex flex-wrap gap-2 text-xs">
         <button
@@ -153,7 +172,9 @@ export function CostEditor({
         onQty={(run_qty) => onChange({ run_qty })}
         onRate={(run_rate_pence) => onChange({ run_rate_pence })}
         onX={(run_x) => onChange({ run_x: run_x ?? 1 })}
-      />
+      >
+        <Working parts={b.week.parts} total={b.week.cost} />
+      </Section>
 
       {w && (
         <div className="flex flex-wrap gap-2 text-xs">

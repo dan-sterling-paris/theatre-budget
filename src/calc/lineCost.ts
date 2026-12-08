@@ -1,8 +1,7 @@
 import { timeline, type TimelineShow } from '../lib/timeline'
-import { rnd } from '../lib/money'
+import { pct, rnd } from '../lib/money'
 import type { BudgetLine } from '../lib/types'
 import { weeklyOnCosts, type OnCostSettings, type WeeklyOnCosts } from './oncosts'
-import { budgetBasis } from './vat'
 
 export type LineInputs = Pick<
   BudgetLine,
@@ -12,10 +11,28 @@ export type LineInputs = Pick<
 
 export type CostShow = TimelineShow & { vat_registered: boolean }
 
+/**
+ * The parts of a section's cost. They are each rounded to the penny and always add up:
+ * pay + holiday + ni + pension + vat = cost.
+ */
+export interface CostParts {
+  /** Qty × Rate × X. */
+  pay: number
+  holiday: number
+  ni: number
+  pension: number
+  /** VAT the show can't reclaim (only when not VAT registered). */
+  vat: number
+}
+
+export const PART_KEYS = ['pay', 'holiday', 'ni', 'pension', 'vat'] as const
+
 export interface SectionCost {
+  /** Ex-VAT cost: pay + on-costs. */
   net: number
-  /** What the show bears after its VAT status. */
+  /** What the show bears after its VAT status: net + vat. */
   cost: number
+  parts: CostParts
   /** Wages lines: per-person weekly on-costs at this rate. */
   weekly?: WeeklyOnCosts
 }
@@ -26,7 +43,9 @@ export interface LineBreakdown {
   /** Weekly running cost. */
   week: SectionCost
   runningWeeks: number
-  /** Weekly running × running weeks. */
+  /** Each weekly part × running weeks (so these add up too). */
+  runningParts: CostParts
+  /** Weekly running × running weeks: the sum of runningParts. */
   running: number
   /** Pre-production + running over the whole run. */
   total: number
@@ -38,16 +57,24 @@ export function preX(line: Pick<BudgetLine, 'pre_x'>, show: TimelineShow): numbe
   return timeline(show).rehearsalWeeks
 }
 
+const sumParts = (p: CostParts) => p.pay + p.holiday + p.ni + p.pension + p.vat
+
 function section(qty: number, rate: number, x: number, line: LineInputs, s: OnCostSettings, vatRegistered: boolean): SectionCost {
-  let net: number
+  const pay = rnd(qty * rate * x)
+  let holiday = 0
+  let ni = 0
+  let pension = 0
   let weekly: WeeklyOnCosts | undefined
   if (line.wages && rate > 0) {
+    // On-costs are worked out per person per week, then × No × weeks.
     weekly = weeklyOnCosts(rate, s, line)
-    net = rnd(qty * x * weekly.total)
-  } else {
-    net = rnd(qty * rate * x)
+    holiday = rnd(qty * x * weekly.holiday)
+    ni = rnd(qty * x * weekly.employerNi)
+    pension = rnd(qty * x * weekly.pension)
   }
-  return { net, cost: budgetBasis(net, line.vat_rate, vatRegistered), weekly }
+  const net = pay + holiday + ni + pension
+  const vat = vatRegistered ? 0 : pct(net, line.vat_rate)
+  return { net, cost: net + vat, parts: { pay, holiday, ni, pension, vat }, weekly }
 }
 
 export function lineBreakdown(line: LineInputs, s: OnCostSettings, show: CostShow): LineBreakdown {
@@ -55,6 +82,7 @@ export function lineBreakdown(line: LineInputs, s: OnCostSettings, show: CostSho
   const pre = section(Number(line.pre_qty), Number(line.pre_rate_pence), px, line, s, show.vat_registered)
   const week = section(Number(line.run_qty), Number(line.run_rate_pence), Number(line.run_x), line, s, show.vat_registered)
   const runningWeeks = timeline(show).runningWeeks
-  const running = rnd(week.cost * runningWeeks)
-  return { preX: px, pre, week, runningWeeks, running, total: pre.cost + running }
+  const runningParts = Object.fromEntries(PART_KEYS.map((k) => [k, rnd(week.parts[k] * runningWeeks)])) as unknown as CostParts
+  const running = sumParts(runningParts)
+  return { preX: px, pre, week, runningWeeks, runningParts, running, total: pre.cost + running }
 }
