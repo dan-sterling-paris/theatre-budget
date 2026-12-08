@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { runSummary, weekAt } from '../../calc/income'
-import type { CostParts } from '../../calc/lineCost'
 import { TimelineBar } from '../../components/Timeline'
 import { cx, ErrorNote, Spinner } from '../../components/ui'
 import { fetchSharedBudget } from '../../lib/api'
@@ -10,6 +9,7 @@ import { shortDate } from '../../lib/dates'
 import { formatGBP } from '../../lib/money'
 import { fmtWeeks } from '../../lib/timeline'
 import { accountCodes } from '../../master/masterText'
+import { detailRows, money, qtyText } from '../../export/detailRows'
 import { sharedView, type SharedView } from './shareUtil'
 
 const g = (p: number) => formatGBP(p, true)
@@ -213,112 +213,134 @@ function TopSheet({ v, codes }: { v: SharedView; codes: Codes }) {
 }
 
 /**
- * The line budget as a statement rather than a spreadsheet: one block per department,
- * one row per line, and in each money column the working (pay + holiday + NI + pension + VAT)
- * as a short sum with the total in bold. On phones the three columns sit under the line name.
+ * The line budget as a regular budget table: Qty × Rate × X = Total for pre-production and per week,
+ * then over the run. Holiday pay, NI and pension sit under their line as their own Qty × Rate × X rows,
+ * with an "=" line total. Departments are banded headings, like the account sections of a budget sheet.
  */
 function Detail({ v, codes }: { v: SharedView; codes: Codes }) {
   const { totals, settings, show } = v
-  const rate = (p: number) => formatGBP(p, p % 100 === 0)
-  const q = (n: number) => String(Math.round(n * 100) / 100)
+  const rows = detailRows(totals, codes, settings)
   const weeks = fmtWeeks(totals.runningWeeks)
+  const rate = (p: number | undefined, note?: string, show?: number) => (p ? formatGBP(p, p % 100 === 0) : show ? note ?? '' : '')
+  const n = 'whitespace-nowrap px-3 text-right tabular-nums'
+  const g1 = 'border-l border-zinc-200 pl-6'
+  const NCOLS = 11
+  let lastDept: string | undefined
+  const body: ReactNode[] = []
+  rows.forEach((r, i) => {
+    if (r.kind === 'grand') return
+    if (r.kind === 'line' && r.department !== lastDept) {
+      lastDept = r.department
+      body.push(
+        <tr key={`d${i}`}>
+          <td colSpan={NCOLS} className="border-t border-zinc-200 bg-zinc-100 px-4 py-2.5 text-[13px] font-semibold uppercase tracking-wide text-zinc-700">
+            <span className="sticky left-4"><span className="mr-3 tabular-nums text-zinc-400">{codes.dept.get(r.department!)}</span>{r.department}</span>
+          </td>
+        </tr>,
+      )
+    }
+    if (r.kind === 'line') {
+      body.push(
+        <tr key={i} className="border-t border-zinc-100">
+          <td className="hidden whitespace-nowrap px-4 py-3 text-[13px] tabular-nums text-zinc-400 sm:table-cell">{r.account}</td>
+          <td className="sticky left-0 z-10 max-w-[10.5rem] truncate sm:static sm:max-w-none sm:whitespace-normal bg-white py-3 pl-4 pr-4 font-medium sm:pl-0">
+            <div className="text-[11px] font-normal tabular-nums text-zinc-400 sm:hidden">{r.account}</div>
+            <div className="w-[8.5rem] truncate sm:w-auto sm:overflow-visible sm:whitespace-normal">{r.detail}</div>
+          </td>
+          <td className={cx(n, g1, 'py-3')}>{qtyText(r.preQty)}</td>
+          <td className={cx(n, 'py-3')}>{rate(r.preRate)}</td>
+          <td className={cx(n, 'py-3')}>{qtyText(r.preX)}</td>
+          <td className={cx(n, 'py-3 font-semibold')}>{money(r.pre)}</td>
+          <td className={cx(n, g1, 'py-3')}>{qtyText(r.runQty)}</td>
+          <td className={cx(n, 'py-3')}>{rate(r.runRate)}</td>
+          <td className={cx(n, 'py-3')}>{qtyText(r.runX)}</td>
+          <td className={cx(n, 'py-3 font-semibold')}>{money(r.weekly)}</td>
+          <td className={cx(n, g1, 'py-3 pr-4 font-semibold')}>{money(r.over)}</td>
+        </tr>,
+      )
+    } else if (r.kind === 'part') {
+      body.push(
+        <tr key={i} className="text-[13px] text-zinc-500">
+          <td className="hidden sm:table-cell" />
+          <td className="sticky left-0 z-10 max-w-[10.5rem] truncate sm:static sm:max-w-none sm:whitespace-normal bg-white py-1 pl-7 pr-4 sm:pl-5"><div className="w-[8.5rem] truncate sm:w-auto sm:overflow-visible sm:whitespace-normal">{r.detail}</div></td>
+          <td className={cx(n, g1, 'py-1')}>{qtyText(r.preQty)}</td>
+          <td className={cx(n, 'py-1')}>{rate(r.preRate, r.rateNote, r.pre)}</td>
+          <td className={cx(n, 'py-1')}>{qtyText(r.preX)}</td>
+          <td className={cx(n, 'py-1')}>{money(r.pre)}</td>
+          <td className={cx(n, g1, 'py-1')}>{qtyText(r.runQty)}</td>
+          <td className={cx(n, 'py-1')}>{rate(r.runRate, r.rateNote, r.weekly)}</td>
+          <td className={cx(n, 'py-1')}>{qtyText(r.runX)}</td>
+          <td className={cx(n, 'py-1')}>{money(r.weekly)}</td>
+          <td className={cx(n, g1, 'py-1 pr-4')}>{money(r.over)}</td>
+        </tr>,
+      )
+    } else if (r.kind === 'total') {
+      const t = 'border-t border-zinc-300 pt-1.5 pb-3 font-semibold'
+      body.push(
+        <tr key={i}>
+          <td className="hidden sm:table-cell" />
+          <td className="sticky left-0 z-10 max-w-[10.5rem] truncate sm:static sm:max-w-none sm:whitespace-normal bg-white pb-3 pl-7 pr-4 pt-1.5 font-semibold text-zinc-700 sm:pl-5"><div className="w-[8.5rem] truncate sm:w-auto sm:overflow-visible sm:whitespace-normal">{r.detail}</div></td>
+          <td className={g1} /><td /><td />
+          <td className={cx(n, t)}>{money(r.pre)}</td>
+          <td className={g1} /><td /><td />
+          <td className={cx(n, t)}>{money(r.weekly)}</td>
+          <td className={cx(n, g1, t, 'pr-4')}>{money(r.over)}</td>
+        </tr>,
+      )
+    } else if (r.kind === 'subtotal') {
+      body.push(
+        <tr key={i} className="border-t border-zinc-300 bg-zinc-50 font-semibold">
+          <td className="hidden px-4 py-3 text-[13px] tabular-nums text-zinc-500 sm:table-cell">{r.account}</td>
+          <td className="sticky left-0 z-10 max-w-[10.5rem] truncate sm:static sm:max-w-none sm:whitespace-normal bg-zinc-50 py-3 pl-4 pr-4 sm:pl-0"><span className="mr-2 text-[13px] text-zinc-500 sm:hidden">{r.account}</span>Sub-total</td>
+          <td className={g1} colSpan={3} />
+          <td className={cx(n, 'py-3')}>{money(r.pre)}</td>
+          <td className={g1} colSpan={3} />
+          <td className={cx(n, 'py-3')}>{money(r.weekly)}</td>
+          <td className={cx(n, g1, 'py-3 pr-4')}>{money(r.over)}</td>
+        </tr>,
+      )
+    }
+  })
+  const grand = rows.find((r) => r.kind === 'grand')!
+  const th = 'whitespace-nowrap px-3 py-2 text-right font-medium'
   return (
     <Section
       title="Line budget"
-      sub={`Each line shows its working: No × Rate × X, then holiday pay (${settings.holiday_pct}%), employer's NI (${settings.employer_ni_pct}% over ${formatGBP(settings.ni_weekly_threshold_pence, true)}/wk) and pension (${settings.pension_pct}%) on wages${show.vat_registered ? '' : ', and VAT where it applies'}. Over the run = per week × ${weeks} weeks.`}
+      sub={`Qty × Rate × X = Total. On wages lines, holiday pay (${settings.holiday_pct}%), employer's NI (${settings.employer_ni_pct}% of weekly pay above ${formatGBP(settings.ni_weekly_threshold_pence, true)}) and pension (${settings.pension_pct}%) are shown underneath per person per week${show.vat_registered ? '' : ', with VAT where it applies'}; "=" is the line total. Over the run = per week × ${weeks} weeks.`}
     >
-      <div className="space-y-6">
-        {totals.departments.map((d) => {
-          const over = d.lines.reduce((a, l) => a + (l.line.decision === 'include' ? l.b.running : 0), 0)
-          return (
-            <div key={d.department} className="overflow-hidden rounded-2xl ring-1 ring-zinc-200">
-              {/* Department heading with its totals, aligned to the money columns */}
-              <div className="grid grid-cols-1 gap-y-1 bg-zinc-50 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_11rem_11rem_9rem] sm:items-baseline sm:gap-x-6">
-                <div className="font-semibold">
-                  <span className="num mr-2 font-normal text-zinc-400">{codes.dept.get(d.department)}</span>{d.department}
-                </div>
-                <DeptTotal label="Pre-production" value={d.pre} />
-                <DeptTotal label="Per week" value={d.weekly} />
-                <DeptTotal label={`Over ${weeks} wks`} value={over} />
-              </div>
-              <div className="divide-y divide-zinc-100">
-                {d.lines.map(({ line, b, actual }) => {
-                  const on = line.decision === 'include'
-                  return (
-                    <div key={line.id} className="grid grid-cols-1 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_11rem_11rem_9rem] sm:gap-x-6">
-                      <div className="min-w-0">
-                        <div className="text-[15px] font-medium leading-snug">{line.name}</div>
-                        <div className="num text-xs text-zinc-400">
-                          {codes.line.get(line.id)}
-                          {line.wages ? ' · wages' : ''}
-                          {!on ? ' · not budgeted' : ''}
-                          {actual > 0 ? ` · spent ${formatGBP(actual)}` : ''}
-                        </div>
-                      </div>
-                      <Working
-                        label="Pre-production"
-                        sum={on && line.pre_rate_pence > 0 ? `${q(line.pre_qty)} × ${rate(line.pre_rate_pence)} × ${q(b.preX)}` : null}
-                        parts={b.pre.parts}
-                        total={on ? b.pre.cost : 0}
-                      />
-                      <Working
-                        label="Per week"
-                        sum={on && line.run_rate_pence > 0 ? `${q(line.run_qty)} × ${rate(line.run_rate_pence)}${Number(line.run_x) !== 1 ? ` × ${q(line.run_x)}` : ''}` : null}
-                        parts={b.week.parts}
-                        total={on ? b.week.cost : 0}
-                      />
-                      <Working label={`Over ${weeks} wks`} sum={on && b.week.cost ? `${formatGBP(b.week.cost)} × ${weeks}` : null} total={on ? b.running : 0} />
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })}
-        <div className="grid grid-cols-1 gap-y-1 rounded-2xl bg-zinc-900 px-4 py-3 text-white sm:grid-cols-[minmax(0,1fr)_11rem_11rem_9rem] sm:items-baseline sm:gap-x-6">
-          <div className="font-semibold">Total{show.contingency_pct ? <span className="ml-2 text-xs font-normal text-zinc-400">before {show.contingency_pct}% contingency ({formatGBP(totals.contingency)})</span> : null}</div>
-          <DeptTotal label="Pre-production" value={totals.preSubtotal} dark />
-          <DeptTotal label="Per week" value={totals.weekly} dark />
-          <DeptTotal label={`Over ${weeks} wks`} value={totals.running} dark />
-        </div>
+      <div className="overflow-x-auto rounded-2xl ring-1 ring-zinc-200">
+        <table className="w-full text-[14px]" style={{ minWidth: '60rem' }}>
+          <thead className="bg-white text-xs text-zinc-500">
+            <tr className="text-[11px] uppercase tracking-wider text-zinc-400">
+              <th className="hidden sm:table-cell" />
+              <th className="sticky left-0 z-10 bg-white" />
+              <th colSpan={4} className={cx(g1, 'pb-1 pt-3 pr-3 text-left font-semibold')}>Pre-production</th>
+              <th colSpan={4} className={cx(g1, 'pb-1 pt-3 pr-3 text-left font-semibold')}>Per week</th>
+              <th className={cx(g1, 'pb-1 pt-3 pr-4 text-right font-semibold')}>Whole run</th>
+            </tr>
+            <tr className="border-b border-zinc-200">
+              <th className="hidden px-4 py-2 text-left font-medium sm:table-cell">Account</th>
+              <th className="sticky left-0 z-10 bg-white py-2 pl-4 pr-4 text-left font-medium sm:static sm:pl-0">Detail</th>
+              <th className={cx(th, g1)}>Qty</th><th className={th}>Rate</th><th className={th}>X</th><th className={th}>Total</th>
+              <th className={cx(th, g1)}>Qty</th><th className={th}>Rate</th><th className={th}>X</th><th className={th}>Total</th>
+              <th className={cx(th, g1, 'pr-4')}>Over {weeks} wks</th>
+            </tr>
+          </thead>
+          <tbody>{body}</tbody>
+          <tfoot>
+            <tr className="border-t-2 border-zinc-800 bg-zinc-900 font-semibold text-white">
+              <td className="hidden px-4 py-3 sm:table-cell" />
+              <td className="sticky left-0 z-10 bg-zinc-900 py-3 pl-4 pr-4 sm:static sm:pl-0">Total{show.contingency_pct ? <span className="ml-2 text-xs font-normal text-zinc-400">before {show.contingency_pct}% contingency</span> : null}</td>
+              <td colSpan={3} className="border-l border-zinc-700" />
+              <td className={cx(n, 'py-3')}>{money(grand.pre)}</td>
+              <td colSpan={3} className="border-l border-zinc-700" />
+              <td className={cx(n, 'py-3')}>{money(grand.weekly)}</td>
+              <td className={cx(n, 'border-l border-zinc-700 py-3 pl-6 pr-4')}>{money(grand.over)}</td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </Section>
-  )
-}
-
-function DeptTotal({ label, value, dark }: { label: string; value: number; dark?: boolean }) {
-  return (
-    <div className="num flex items-baseline justify-between gap-3 sm:block sm:text-right">
-      <span className={cx('text-xs sm:block', dark ? 'text-zinc-400' : 'text-zinc-500')}>{label}</span>
-      <span className="font-semibold">{value ? formatGBP(value) : '–'}</span>
-    </div>
-  )
-}
-
-/** One money column for one line: the sum, any on-costs, then the total. */
-function Working({ label, sum, parts, total }: { label: string; sum: string | null; parts?: CostParts; total: number }) {
-  if (!total) {
-    return (
-      <div className="flex items-baseline justify-between text-zinc-300 sm:block sm:pt-0.5 sm:text-right">
-        <div className="text-xs text-zinc-400 sm:hidden">{label}</div>–
-      </div>
-    )
-  }
-  const extras: [string, number][] = parts
-    ? ([['holiday', parts.holiday], ['NI', parts.ni], ['pension', parts.pension], ['VAT', parts.vat]] as [string, number][]).filter(([, x]) => x > 0)
-    : []
-  return (
-    <div className="num flex items-start justify-between gap-4 rounded-lg bg-zinc-50/70 px-3 py-2 sm:block sm:rounded-none sm:bg-transparent sm:p-0 sm:text-right">
-      <div className="pt-0.5 text-xs font-medium text-zinc-500 sm:hidden">{label}</div>
-      <div className="text-right">
-        {sum && <div className="whitespace-nowrap text-xs text-zinc-500">{sum}</div>}
-        {extras.length > 0 && <div className="whitespace-nowrap text-xs text-zinc-500">{formatGBP(parts!.pay)} <span className="text-zinc-400">pay</span></div>}
-        {extras.map(([k, x]) => (
-          <div key={k} className="whitespace-nowrap text-xs text-zinc-500">+ {formatGBP(x)} <span className="text-zinc-400">{k}</span></div>
-        ))}
-        <div className={cx('whitespace-nowrap font-semibold', extras.length > 0 && 'mt-0.5 border-t border-zinc-200 pt-0.5')}>{formatGBP(total)}</div>
-      </div>
-    </div>
   )
 }
 

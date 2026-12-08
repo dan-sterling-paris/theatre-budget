@@ -24,12 +24,15 @@ export interface DetailRow {
   actual?: number
   remaining?: number
   ttr?: string
+  /** For a VAT row: the rate shown in the Rate columns. */
+  rateNote?: string
 }
 
 /**
  * The line-by-line budget with its working shown, so every column adds up:
  *   Line row:   Qty × Rate × X = Pay
- *   Part rows:  + Holiday pay / Employer's NI / Pension / VAT
+ *   Part rows:  + Holiday pay / Employer's NI / Pension, each as Qty × weekly amount per person × X = Total,
+ *               and VAT at its rate on the line's net cost
  *   Total row:  = the line's total (only when there are parts)
  * Department sub-totals and the grand total are sums of the rows above them.
  */
@@ -40,7 +43,7 @@ export function detailRows(
 ): DetailRow[] {
   const label: Record<Exclude<keyof CostParts, 'pay'>, (vat: number) => string> = {
     holiday: () => `+ Holiday pay ${settings.holiday_pct}%`,
-    ni: () => `+ Employer's NI ${settings.employer_ni_pct}% over ${formatGBP(settings.ni_weekly_threshold_pence, true)}/wk`,
+    ni: () => `+ Employer's NI ${settings.employer_ni_pct}%`,
     pension: () => `+ Pension ${settings.pension_pct}%`,
     vat: (v) => `+ VAT ${v}% (not reclaimable)`,
   }
@@ -68,9 +71,17 @@ export function detailRows(
         remaining: extras.length ? undefined : l.remaining,
         ttr: on && ln.ttr && l.pre ? `${Math.round(Number(ln.ttr_uk_pct))}%` : '–',
       })
+      const perWeek = { holiday: 'holiday', ni: 'employerNi', pension: 'pension' } as const
       for (const k of extras) {
+        // On-costs read like any budget line: Qty × (per person, per week) × X = Total.
+        const wk = k === 'vat' ? null : perWeek[k]
+        const preOn = wk && pre.parts[k] && pre.weekly
+        const runOn = wk && week.parts[k] && week.weekly
         rows.push({
           kind: 'part', detail: label[k](ln.vat_rate),
+          preQty: preOn ? Number(ln.pre_qty) : undefined, preRate: preOn ? pre.weekly![wk] : undefined, preX: preOn ? l.b.preX : undefined,
+          runQty: runOn ? Number(ln.run_qty) : undefined, runRate: runOn ? week.weekly![wk] : undefined, runX: runOn ? Number(ln.run_x) : undefined,
+          rateNote: k === 'vat' ? `${ln.vat_rate}%` : undefined,
           pre: pre.parts[k] || undefined, weekly: week.parts[k] || undefined, over: runningParts[k] || undefined,
         })
       }

@@ -43,3 +43,15 @@ describe('detail rows add up', () => {
     })
   }
 })
+
+describe('on-cost rows read as Qty × Rate × X', () => {
+  it('each on-cost row equals its own Qty × Rate × X', () => {
+    const totals = showTotals(LINES, [], S, SHOW)
+    for (const r of detailRows(totals, accountCodes(LINES), S).filter((x) => x.kind === 'part' && x.preRate)) {
+      expect(Math.round(r.preQty! * r.preRate! * r.preX!), r.detail).toBe(r.pre)
+    }
+    const rows = detailRows(totals, accountCodes(LINES), S)
+    const hol = rows.find((r) => r.kind === 'part' && r.detail.includes('Holiday') && r.preRate === 7845)!
+    expect([hol.preQty, hol.preRate, hol.preX, hol.pre]).toEqual([1, 7845, 3, 23535]) // 1 × £78.45 × 3 = £235.35
+  })
+})

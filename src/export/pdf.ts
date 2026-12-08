@@ -181,8 +181,9 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
         const st = { textColor: MUTED, fontSize: 7.5, fontStyle: 'italic' as const, ...shade([255, 255, 255]) }
         return [
           { content: '', styles: st }, { content: r.detail, colSpan: 2, styles: { ...st, cellPadding: { top: 2.5, bottom: 2.5, left: 14, right: 3 } } },
-          { content: '', colSpan: 3, styles: st }, { content: money6[0], styles: st },
-          { content: '', colSpan: 3, styles: st }, { content: money6[1], styles: st },
+          // On-costs read like any line: Qty × (per person, per week) × X = Total.
+          { content: qtyText(r.preQty), styles: st }, { content: r.preRate ? formatGBP(r.preRate) : r.pre ? r.rateNote ?? '' : '', styles: st }, { content: qtyText(r.preX), styles: st }, { content: money6[0], styles: st },
+          { content: qtyText(r.runQty), styles: st }, { content: r.runRate ? formatGBP(r.runRate) : r.weekly ? r.rateNote ?? '' : '', styles: st }, { content: qtyText(r.runX), styles: st }, { content: money6[1], styles: st },
           { content: money6[2], styles: st }, { content: '', colSpan: 3, styles: st },
         ]
       }
@@ -247,7 +248,7 @@ export function buildPdf(d: ExportData, full: boolean): Blob {
     })
     y = lastY() + 12
     doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...MUTED)
-    doc.text(`Each line: Qty × Rate × X, then holiday pay, employer's NI, pension and VAT where they apply; "=" is the line total. Pre-production excludes ${show.contingency_pct}% contingency (${g(totals.contingency)}). TTR UK: share counted as UK core expenditure (– = not core).`, M, y)
+    doc.text(`Each line: Qty × Rate × X, then holiday pay, employer's NI (on weekly pay above ${formatGBP(d.settings.ni_weekly_threshold_pence, true)}), pension and VAT where they apply, per person per week; "=" is the line total. Pre-production excludes ${show.contingency_pct}% contingency (${g(totals.contingency)}). TTR UK: share counted as UK core expenditure (– = not core).`, M, y)
     y += 26
     if (d.expenses.length) {
       heading('Spend')
